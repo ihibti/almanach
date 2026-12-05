@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import asdict
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -11,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
+from farmanach import mcp_server
 from farmanach.config import settings
 from farmanach.core.probe import volumetric_to_swi
 from farmanach.core.round import farm_decision
@@ -22,8 +25,19 @@ from farmanach.desk import run as desk_run
 from farmanach.forecast.service import forecast_cutoff
 from farmanach.views import build_snapshot, decided_outbox_row, result_fields
 
-app = FastAPI(title="Farmanach")
+# The chat agent's tools (MCP, streamable HTTP) live at /mcp/; their session manager runs with the app.
+mcp_app = mcp_server.http_app()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async with mcp_server.server.session_manager.run():
+        yield
+
+
+app = FastAPI(title="Farmanach", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.mount("/mcp", mcp_app)
 
 
 class Reading(BaseModel):

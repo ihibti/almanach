@@ -23,3 +23,20 @@ endpoints:
       modelDisplayLabel: "Mistral"
       # Mistral's API rejects these OpenAI parameters.
       dropParams: ["stop", "user", "frequency_penalty", "presence_penalty"]
+
+# The Farmanach agent's tools: an MCP server mounted in the Farmanach API (`uv run uvicorn farmanach.api:app --port 8000`).
+# From this container the host is host.docker.internal. Unreachable (e.g. on the Hugging Face Space): LibreChat logs it and the plain chat still works.
+mcpServers:
+  farmanach:
+    type: streamable-http
+    url: "http://host.docker.internal:8000/mcp/"
+    title: "Farmanach"
+    description: "Farm, forecasts, decisions, probe readings and work orders, read from ClickHouse."
+    serverInstructions: true
+    initTimeout: 15000
+    timeout: 60000
+
+mcpSettings:
+  # SSRF protection stays on; only the Farmanach API on the host is exempted.
+  allowedAddresses:
+    - "host.docker.internal:8000"
