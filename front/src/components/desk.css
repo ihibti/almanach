@@ -10,3 +10,26 @@
 .desk-message { display: grid; gap: 4px; max-width: 72ch; margin: 12px 0 0; padding: 4px 0 4px 14px; border-left: 3px solid var(--accent); }
 .desk-order { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 14px; font-size: 13px; color: var(--ink-2); }
 .desk-order .btn { height: 38px; padding: 0 18px; }
+.steps { list-style: none; display: grid; gap: 2px; max-width: 110ch; margin: 10px 0 0; padding: 0; }
+.steps-wait { margin-top: 10px; font-size: 13px; opacity: 0.7; }
+.step { display: grid; grid-template-columns: 132px 1fr 52px; gap: 2px 12px; align-items: baseline; padding: 6px 10px; border-radius: 8px; font-size: 13px; animation: step-in 0.3s ease-out; }
+.step-running { background: var(--hover); }
+.step-rejected .step-detail { color: var(--urgent); }
+.step-tool { display: inline-flex; align-items: center; gap: 6px; justify-self: start; font-family: var(--mono); font-size: 11px; white-space: nowrap; }
+.step-tool::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.step-running .step-tool::before { animation: step-pulse 0.9s ease-in-out infinite; }
+.tool-clickhouse { color: #c79a00; }
+.tool-timestral { color: var(--unsure); }
+.tool-mistral { color: #fa520f; }
+.tool-large { color: #fa520f; font-weight: 700; }
+.step-text { display: grid; gap: 1px; min-width: 0; }
+.step-text b { font-weight: 600; }
+.step-detail { opacity: 0.78; }
+.step-time { justify-self: end; font-size: 12px; opacity: 0.7; }
+.desk-how { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.desk-how summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.step-scores { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 10px; font-size: 12px; }
+.step-score { padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; }
+@keyframes step-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes step-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.7); } }
+@media (prefers-reduced-motion: reduce) { .step, .step-running .step-tool::before { animation: none; } }

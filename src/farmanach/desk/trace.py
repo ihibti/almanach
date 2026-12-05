@@ -6,6 +6,7 @@ from functools import lru_cache
 from typing import Any, Protocol
 
 from farmanach.config import settings
+from farmanach.desk import progress
 
 
 class Handle(Protocol):
@@ -49,10 +50,12 @@ class NullTracer:
 
 
 class LangfuseHandle:
-    def __init__(self, observation: Any) -> None:
+    def __init__(self, observation: Any, entry: dict | None = None) -> None:
         self.observation = observation
+        self.entry = entry
 
     def done(self, output: Any = None, tokens_in: int | None = None, tokens_out: int | None = None, error: str | None = None, cost_usd: float | None = None) -> None:
+        progress.end(self.entry, output, error, set_output=True)
         fields: dict[str, Any] = {"output": output}
         if cost_usd is not None:
             fields["cost_details"] = {"total": float(cost_usd)}
@@ -86,18 +89,23 @@ class LangfuseTracer:
         from langfuse import propagate_attributes
 
         extra = {"model": model} if model else {}
-        with self.client.start_as_current_observation(name=name, as_type=kind, input=input, **extra) as observation:
-            if not self.current:
-                self.current = self.client.get_current_trace_id() or ""
-                with propagate_attributes(session_id=self.session_id or None, tags=self.tags or None, trace_name=name):
-                    yield LangfuseHandle(observation)
-            else:
-                yield LangfuseHandle(observation)
+        entry = progress.begin(name, kind, model)
+        try:
+            with self.client.start_as_current_observation(name=name, as_type=kind, input=input, **extra) as observation:
+                if not self.current:
+                    self.current = self.client.get_current_trace_id() or ""
+                    with propagate_attributes(session_id=self.session_id or None, tags=self.tags or None, trace_name=name):
+                        yield LangfuseHandle(observation, entry)
+                else:
+                    yield LangfuseHandle(observation, entry)
+        finally:
+            progress.end(entry)
 
     def trace_id(self) -> str:
         return self.current
 
     def score(self, name: str, value: float, comment: str = "") -> None:
+        progress.score(name, value, comment)
         if self.current:
             self.client.create_score(name=name, value=float(value), trace_id=self.current, comment=comment or None)
 

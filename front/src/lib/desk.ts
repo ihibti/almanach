@@ -25,6 +25,29 @@ export interface DeskResult {
   cost_loss_ratio: number | null
   cost_usd: number | null
   seconds: number | null
+  steps?: DeskStep[]
+  scores?: Record<string, DeskScore>
+}
+
+export interface DeskStep {
+  name: string
+  kind: string
+  model: string | null
+  status: 'running' | 'done'
+  output: unknown
+  error: string | null
+  seconds: number | null
+}
+
+export interface DeskScore {
+  value: number
+  comment: string
+}
+
+export interface DeskProgress {
+  steps: DeskStep[]
+  scores: Record<string, DeskScore>
+  finished: boolean
 }
 
 async function post<T>(path: string, body: unknown): Promise<T> {
@@ -41,9 +64,15 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return data as T
 }
 
-export const runDesk = (cutoff: string) => post<DeskResult>('/api/runs', { farm_id: FARM_ID, cutoff, language: 'fr' })
+export const runDesk = (cutoff: string, progressId?: string) => post<DeskResult>('/api/runs', { farm_id: FARM_ID, cutoff, language: 'fr', progress_id: progressId })
 
-export const answerAsk = (askId: string, value: number) => post<DeskResult>(`/api/asks/${encodeURIComponent(askId)}/answer`, { value, language: 'fr' })
+export const answerAsk = (askId: string, value: number, progressId?: string) =>
+  post<DeskResult>(`/api/asks/${encodeURIComponent(askId)}/answer`, { value, language: 'fr', progress_id: progressId })
+
+export async function fetchProgress(progressId: string): Promise<DeskProgress> {
+  const response = await fetch(`${API_URL}/api/progress/${encodeURIComponent(progressId)}`)
+  return (await response.json()) as DeskProgress
+}
 
 export const decideOrder = (itemId: string, status: 'approved' | 'rejected') =>
   post<{ item_id: string; status: string }>(`/api/outbox/${encodeURIComponent(itemId)}`, { status, decided_by: 'exploitant' })

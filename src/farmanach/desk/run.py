@@ -16,6 +16,7 @@ from farmanach.core.runbook import DEFAULT_PATH, load_runbook
 from farmanach.core.sensitivity import reading_sensitivity, run_probabilities
 from farmanach.core.table_run import hindsight_action, plot_forecasts, read_farm, read_probabilities
 from farmanach.db import insert_rows, latest_rows, query_rows
+from farmanach.desk import progress
 from farmanach.desk.flow import Outcome, deliberate
 from farmanach.desk.llm import LLM, MistralLLM
 from farmanach.desk.rows import answered_ask_row, ask_row, expired_ask_row, decision_rows, forecast_summary, outbox_row, output_rows, round_plan
@@ -129,7 +130,20 @@ def gather(farm_id: str, cutoff: date, model_size: str, reading: Reading | None,
             f"SELECT analog_year, round(avg(distance), 3) AS distance, round(avg(days_to_trigger)) AS days_to_trigger FROM {database}.analog_years FINAL WHERE cutoff = %(day)s AND cell_id IN %(cells)s GROUP BY analog_year ORDER BY distance LIMIT 10",
             {"day": cutoff, "cells": cells},
         )
-        handle.done(output={"forecast_rows": len(quantiles), "score_rows": len(scores), "rain_days": len(rain), "similar_years": len(analogs)})
+        similar = query_rows(
+            f"SELECT uniqExact(analog_year) AS years, count() AS pairs, countIf(days_to_trigger <= 7) AS within_7, countIf(days_to_trigger <= 14) AS within_14 FROM {database}.analog_years FINAL WHERE cutoff = %(day)s AND cell_id IN %(cells)s",
+            {"day": cutoff, "cells": cells},
+        )
+        similar = similar[0] if similar else {"pairs": 0, "within_7": 0, "within_14": 0}
+        history = query_rows(f"SELECT count() AS n, toYear(min(date)) AS first_year FROM {database}.sim2_daily", {})
+        history = history[0] if history else {"n": 0, "first_year": 0}
+        handle.done(output={
+            "forecast_rows": len(quantiles), "score_rows": len(scores), "rain_days": len(rain), "similar_years": len(analogs),
+            "rain_next_7_days_mm": round(sum(float(row["mean_mm"] or 0) for row in rain), 1) if rain else None,
+            "similar_share_within_7": round(similar["within_7"] / similar["pairs"], 2) if similar["pairs"] else None,
+            "similar_share_within_14": round(similar["within_14"] / similar["pairs"], 2) if similar["pairs"] else None,
+            "history_rows": int(history["n"]), "history_since": int(history["first_year"]),
+        })
     if reading:
         soil[str(reading.cell_id)] = round(reading.swi, 3)
     forecasts = plot_forecasts(plots, p_by_cell)
@@ -291,7 +305,10 @@ def _answer_ask(ask_id: str, value: float, llm: LLM | None, tracer: Tracer | Non
             if not (config.langfuse_public_key and config.langfuse_secret_key):
                 raise RuntimeError("Langfuse public and secret keys are required to resume")
             tracer = LangfuseTracer(session_id=f"{farm_id}:{cutoff.isoformat()}", tags=(mode, "answer"))
+        entry = progress.begin("timestral.anchored_forecast", "tool", None)
         forecast_run = forecast_cutoff(cutoff, model_size=model_size, cell_ids=sorted({int(plot["cell_id"]) for plot in plots}), overrides={cell_id: swi}, anchored_by=ask_id)
+        progress.end(entry, {"reading_volumetric": value, "swi": round(swi, 3), "plot_id": ask["plot_id"], "forecast_run": forecast_run}, set_output=True)
+        progress.end(entry)
         result = run_farm(farm_id, cutoff, mode=mode, llm=llm, tracer=tracer, model_size=model_size, reading=Reading(ask_id, cell_id, value, swi, forecast_run), language=language)
     if ask["status"] == "answered":
         return result

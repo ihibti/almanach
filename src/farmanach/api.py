@@ -18,6 +18,7 @@ from farmanach.core.runbook import load_runbook
 from farmanach.core.sensitivity import reading_sensitivity, run_probabilities
 from farmanach.core.table_run import plot_forecasts, read_farm
 from farmanach.db import insert_rows, latest_rows, query_rows
+from farmanach.desk import progress
 from farmanach.desk import run as desk_run
 from farmanach.forecast.service import forecast_cutoff
 from farmanach.views import build_snapshot, decided_outbox_row, result_fields
@@ -42,11 +43,13 @@ class RunRequest(BaseModel):
     cutoff: date
     mode: str = "agents"
     language: Language = "en"
+    progress_id: str | None = None
 
 
 class Answer(BaseModel):
     value: float
     language: Language = "en"
+    progress_id: str | None = None
 
 
 class OutboxDecision(BaseModel):
@@ -195,7 +198,9 @@ def reading(body: Reading) -> dict:
 def run(body: RunRequest) -> dict:
     run_farm = agent_entry("farmanach.agents.orchestrator", "run_farm")
     try:
-        return result_fields(run_farm(body.farm_id, body.cutoff, mode=body.mode, language=body.language))
+        with progress.tracking(body.progress_id):
+            result = result_fields(run_farm(body.farm_id, body.cutoff, mode=body.mode, language=body.language))
+        return {**result, **(progress.snapshot(body.progress_id) if body.progress_id else {})}
     except ValueError as error:
         raise bad_request(error) from error
 
@@ -204,9 +209,16 @@ def run(body: RunRequest) -> dict:
 def answer(ask_id: str, body: Answer) -> dict:
     answer_ask = agent_entry("farmanach.agents.resume", "answer_ask")
     try:
-        return result_fields(answer_ask(ask_id, body.value, language=body.language))
+        with progress.tracking(body.progress_id):
+            result = result_fields(answer_ask(ask_id, body.value, language=body.language))
+        return {**result, **(progress.snapshot(body.progress_id) if body.progress_id else {})}
     except ValueError as error:
         raise bad_request(error) from error
+
+
+@app.get("/api/progress/{progress_id}")
+def run_progress(progress_id: str) -> dict:
+    return progress.snapshot(progress_id)
 
 
 @app.get("/api/asks")

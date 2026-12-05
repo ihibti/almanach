@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { dayMonth } from '../data/farm'
-import { answerAsk, decideOrder, runDesk, type DeskAction, type DeskResult } from '../lib/desk'
+import { answerAsk, decideOrder, fetchProgress, runDesk, type DeskAction, type DeskResult, type DeskScore, type DeskStep } from '../lib/desk'
 import { pct } from '../lib/forecast'
+import { DeskScores, DeskSteps } from './DeskSteps'
 import './desk.css'
 
 type Phase = 'idle' | 'running' | 'answering' | 'deciding'
@@ -20,6 +21,8 @@ export function DeskRun({ cutoff }: { cutoff: string }) {
   const [reading, setReading] = useState('')
   const [order, setOrder] = useState<'' | 'approved' | 'rejected'>('')
   const token = useRef(0)
+  const [steps, setSteps] = useState<DeskStep[]>([])
+  const [scores, setScores] = useState<Record<string, DeskScore>>({})
 
   useEffect(() => {
     token.current += 1
@@ -28,6 +31,8 @@ export function DeskRun({ cutoff }: { cutoff: string }) {
     setError('')
     setReading('')
     setOrder('')
+    setSteps([])
+    setScores({})
   }, [cutoff])
 
   const track = async (next: Phase, work: () => Promise<void>) => {
@@ -47,12 +52,34 @@ export function DeskRun({ cutoff }: { cutoff: string }) {
     setResult(next)
     setReading('')
     setOrder('')
+    if (next.steps) setSteps(next.steps)
+    if (next.scores) setScores(next.scores)
   }
 
-  const run = () => {
+  const watched = async (work: (progressId: string) => Promise<DeskResult>) => {
     const mine = token.current
-    void track('running', async () => keep(mine, await runDesk(cutoff)))
+    const progressId = crypto.randomUUID()
+    let live = true
+    setSteps([])
+    setScores({})
+    const timer = window.setInterval(() => {
+      void fetchProgress(progressId)
+        .then((progress) => {
+          if (live && mine === token.current) {
+            setSteps(progress.steps)
+            setScores(progress.scores)
+          }
+        })
+        .catch(() => undefined)
+    }, 500)
+    try {
+      keep(mine, await work(progressId))
+    } finally {
+      live = false
+      window.clearInterval(timer)
+    }
   }
+  const run = () => void track('running', () => watched((id) => runDesk(cutoff, id)))
   const answer = (event: FormEvent) => {
     event.preventDefault()
     const value = Number(reading.trim().replace(',', '.'))
@@ -60,9 +87,8 @@ export function DeskRun({ cutoff }: { cutoff: string }) {
       setError('Saisissez le relevé sous forme de nombre, par exemple 0,20.')
       return
     }
-    const mine = token.current
     const askId = result?.ask_id
-    if (askId) void track('answering', async () => keep(mine, await answerAsk(askId, value)))
+    if (askId) void track('answering', () => watched((id) => answerAsk(askId, value, id)))
   }
   const decide = (status: 'approved' | 'rejected') => {
     const mine = token.current
@@ -75,6 +101,7 @@ export function DeskRun({ cutoff }: { cutoff: string }) {
   }
 
   const busy = phase !== 'idle'
+  const working = phase === 'running' || phase === 'answering'
   return (
     <section className="box desk" aria-labelledby="desk-title">
       <div className="desk-head">
@@ -95,7 +122,9 @@ export function DeskRun({ cutoff }: { cutoff: string }) {
         {phase === 'answering' && 'Nouvelle prévision Timestral avec le relevé, puis nouvelle décision, environ 30 secondes…'}
       </p>
 
-      {result && (
+      {working && <DeskSteps steps={steps} />}
+
+      {result && !working && (
         <div className="desk-result">
           <p className="desk-line">
             <span className={`tag ${TAG[result.action].tone}`}>{TAG[result.action].text}</span>
@@ -151,6 +180,14 @@ export function DeskRun({ cutoff }: { cutoff: string }) {
             </div>
           )}
         </div>
+      )}
+
+      {!working && steps.length > 0 && (
+        <details className="desk-how" open>
+          <summary>Comment les agents ont décidé, étape par étape</summary>
+          <DeskSteps steps={steps} />
+          <DeskScores scores={scores} action={result?.action} />
+        </details>
       )}
 
       <p className="ask-error" id="desk-error" role="alert">
