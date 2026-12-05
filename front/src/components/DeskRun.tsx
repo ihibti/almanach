@@ -6,9 +6,9 @@ import './desk.css'
 
 type Phase = 'idle' | 'running' | 'answering' | 'deciding'
 
-const VERB: Record<DeskAction, string> = { start: 'lancer le tour', wait: 'attendre', ask: 'demander un relevé' }
+const VERB: Record<DeskAction, string> = { start: 'commencer l’arrosage', wait: 'attendre', ask: 'demander un relevé' }
 const TAG: Record<DeskAction, { text: string; tone: string }> = {
-  start: { text: 'Lancer le tour', tone: 'tag-green' },
+  start: { text: 'Commencer l’arrosage', tone: 'tag-green' },
   wait: { text: 'Attendre', tone: 'tag-gray' },
   ask: { text: 'Relevé demandé', tone: 'tag-blue' },
 }

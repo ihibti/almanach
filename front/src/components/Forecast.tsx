@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { HORIZON, RULE, SECTORS, longDay, runOf, shortDay, yearOf } from '../data/farm'
 import { askedSector, chances, crossing, decide, fr, pct, quantilesFor, sectorById, type Answers } from '../lib/forecast'
 import { attachDay, attachSector, type Attachment } from '../lib/librechat'
+import { AddButton } from './AddButton'
 import { UiIcon } from './Sprite'
 
 interface Props {
@@ -14,6 +15,8 @@ interface Props {
   onSector: (id: string) => void
   onAsk: (question: string, attach: Attachment[]) => void
   onShare: (a: Attachment) => void
+  /** Identifiants des données déjà ajoutées à la question. */
+  attached: Set<string>
 }
 
 // Axe du graphique d'eau disponible.
@@ -22,7 +25,7 @@ const MAX = 0.8
 const y = (v: number) => Math.max(0, Math.min(100, ((v - MIN) / (MAX - MIN)) * 100))
 const LEADS = Array.from({ length: HORIZON }, (_, i) => i)
 
-export function Forecast({ cutoff, day, sector: sectorId, answers, approved, onDay, onSector, onAsk, onShare }: Props) {
+export function Forecast({ cutoff, day, sector: sectorId, answers, approved, onDay, onSector, onAsk, onShare, attached }: Props) {
   const [hindsight, setHindsight] = useState(false)
   const sector = sectorById(sectorId)
   const asked = askedSector(cutoff)?.id
@@ -37,6 +40,7 @@ export function Forecast({ cutoff, day, sector: sectorId, answers, approved, onD
   const hi = RULE.ratio + RULE.band
   const sel = (i: number) => (i === day ? ' is-sel' : '')
   const draft = decision.action !== 'start'
+  const sectorItem = attachSector(cutoff, sector, answers)
 
   return (
     <section className="forecast" aria-labelledby="fc-title">
@@ -57,6 +61,13 @@ export function Forecast({ cutoff, day, sector: sectorId, answers, approved, onD
         </div>
       </div>
 
+      <div className="share-bar">
+        <p>Cochez les jours à envoyer à l’agent. Cliquez une date pour la voir sur le plan.</p>
+        <AddButton added={attached.has(sectorItem.id)} onClick={() => onShare(sectorItem)}>
+          Ajouter les 14 jours
+        </AddButton>
+      </div>
+
       <div className="fc-sheet" role="tabpanel">
         <div className="fgrid fgrid-days">
           <span />
@@ -65,15 +76,10 @@ export function Forecast({ cutoff, day, sector: sectorId, answers, approved, onD
               <button type="button" className="fday" onClick={() => onDay(i)} aria-pressed={i === day}>
                 {shortDay(cutoff, i + 1)}
               </button>
-              <button
-                type="button"
-                className="share"
-                onClick={() => onShare(attachDay(cutoff, sector, i, answers))}
-                title={`Joindre ${longDay(cutoff, i + 1)} à ma question`}
-                aria-label={`Joindre la prévision du ${longDay(cutoff, i + 1)} à ma question`}
-              >
-                <UiIcon name="attach" size={12} />
-              </button>
+              <label title={`Sélectionner ${longDay(cutoff, i + 1)} pour l’agent`}>
+                <input type="checkbox" checked={attached.has(`day-${sector.id}-${i}`)} onChange={() => onShare(attachDay(cutoff, sector, i, answers))} />
+                <span className="sr-only">Sélectionner {longDay(cutoff, i + 1)} pour l’agent</span>
+              </label>
             </span>
           ))}
         </div>
@@ -144,7 +150,7 @@ export function Forecast({ cutoff, day, sector: sectorId, answers, approved, onD
         <div className="fgrid frow-round">
           <span className="flabel">
             <b>Passage de l’enrouleur</b>
-            <small>{draft ? 'Si le tour partait demain' : approved ? 'Plan validé' : 'Proposé, à valider'}</small>
+            <small>{draft ? 'Si l’arrosage commençait demain' : approved ? 'Plan validé' : 'Proposé, à valider'}</small>
           </span>
           {LEADS.map((i) => (
             <span key={i} className={`fround${sel(i)}`}>
@@ -165,10 +171,6 @@ export function Forecast({ cutoff, day, sector: sectorId, answers, approved, onD
           <button type="button" className="text-btn chat-link" onClick={() => onAsk('Quand faut-il irriguer ce secteur, et avec quelle certitude ?', [attachSector(cutoff, sector, answers)])}>
             <UiIcon name="chat" size={12} />
             Demander à l’agent
-          </button>{' '}
-          <button type="button" className="text-btn chat-link" onClick={() => onShare(attachSector(cutoff, sector, answers))}>
-            <UiIcon name="attach" size={12} />
-            Joindre ces 14 jours
           </button>
         </p>
 

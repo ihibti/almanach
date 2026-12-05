@@ -1,8 +1,9 @@
 import { FARM, PLOTS, RULE, dayMonth, longDay, runOf } from '../data/farm'
+import { AddButton } from './AddButton'
 import { UiIcon } from './Sprite'
 import { chances, crossing, decide, pct, roundCost, totalArea, type Answers } from '../lib/forecast'
 
-export function DecisionCard({ cutoff, answers, onAsk, onShare }: { cutoff: string; answers: Answers; onAsk: (question: string) => void; onShare: () => void }) {
+export function DecisionCard({ cutoff, answers, onAsk, onShare, added }: { cutoff: string; answers: Answers; onAsk: (question: string) => void; onShare: () => void; added: boolean }) {
   const d = decide(cutoff, answers)
   const settled = answers.probe !== undefined
   const lo = Math.max(0.01, RULE.ratio - RULE.band)
@@ -17,14 +18,14 @@ export function DecisionCard({ cutoff, answers, onAsk, onShare }: { cutoff: stri
     <section className={`decision decision-${d.action}`} aria-labelledby="dec-title">
       <p className="decision-kicker">
         Premier tour d’eau du maïs, {PLOTS.length} parcelles, {area.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} ha
-        {d.action === 'start' && <span className="tag tag-green">À lancer</span>}
+        {d.action === 'start' && <span className="tag tag-green">À commencer</span>}
         {d.action === 'wait' && <span className="tag tag-gray">On attend</span>}
         {d.action === 'ask' && <span className="tag tag-blue">Relevé attendu</span>}
       </p>
       <h1 id="dec-title">
         {d.action === 'start' && (
           <>
-            Lancer le tour <em>{longDay(cutoff, 1)}</em>
+            Commencer l’arrosage <em>{longDay(cutoff, 1)}</em>
           </>
         )}
         {d.action === 'wait' && (
@@ -35,9 +36,9 @@ export function DecisionCard({ cutoff, answers, onAsk, onShare }: { cutoff: stri
         {d.action === 'ask' && 'Un relevé de sonde avant de décider'}
       </h1>
       <p className="doc-lead">
-        {d.action === 'ask' && 'La prévision seule ne tranche pas. Le relevé dit s’il faut lancer le tour demain ou attendre.'}
+        {d.action === 'ask' && 'La prévision seule ne tranche pas. Le relevé dit s’il faut commencer à arroser demain ou attendre.'}
         {d.action === 'start' &&
-          `Le tour dure ${d.duration} jours : il faut partir maintenant pour que la dernière parcelle soit arrosée avant de manquer d’eau.`}
+          `Arroser toutes les parcelles prend ${d.duration} jours : il faut commencer maintenant pour que la dernière parcelle soit arrosée avant de manquer d’eau.`}
         {d.action === 'wait' && 'Aucune parcelle ne devrait manquer d’eau avant la fin d’un tour.'}
       </p>
 
@@ -58,7 +59,7 @@ export function DecisionCard({ cutoff, answers, onAsk, onShare }: { cutoff: stri
           <span style={{ left: x(RULE.ratio) }} className="scale-at">
             16 %
           </span>
-          <span>On lance</span>
+          <span>On arrose</span>
         </div>
         <p className="risk-note">
           {settled
@@ -95,10 +96,9 @@ export function DecisionCard({ cutoff, answers, onAsk, onShare }: { cutoff: stri
           <UiIcon name="chat" size={12} />
           Demander à l’agent d’expliquer cette décision
         </button>
-        <button type="button" className="text-btn chat-link" onClick={onShare}>
-          <UiIcon name="attach" size={12} />
-          Joindre à ma question
-        </button>
+        <AddButton added={added} onClick={onShare}>
+          Ajouter cette décision à ma question
+        </AddButton>
       </p>
 
       <details className="more">

@@ -29,7 +29,7 @@ python3 front/scripts/export_seed.py
 - **Parcelles:** the 20 plots in the reel's order, with area, soil water today, expected crossing date, risk before the reel arrives and watering day.
 - **Plan à valider:** the round by sector and day, approve or reject.
 - **Prévisions sur 14 jours:** per sector, the 10–90 % range, the chance of being below the trigger, the reel's passes, and a toggle for what really happened.
-- **Agent (LibreChat):** the "Agent" button (or the `/` key) opens LibreChat in a side panel, on Mistral Large 4. A question is typed at the top of the panel or picked from the examples. Data from the page can be attached to it with the share icon: one forecast day, the 14 days of a sector, a plot, the decision, the plan. Each question opens a new LibreChat conversation whose first message holds a short frame, the attached data and the question; "Copier" puts the attached data on the clipboard for a conversation already open. Run LibreChat with `cd front/librechat && docker compose up -d` (see `front/librechat/README.md`), and set `VITE_LIBRECHAT_URL`, `VITE_LIBRECHAT_ENDPOINT=Mistral` and `VITE_LIBRECHAT_MODEL=mistral-large-4-0` in `front/.env`. The page has a dark theme (default) and a light one.
+- **Agent (LibreChat):** the "Agent" button (or the `/` key) opens LibreChat in a side panel, on Mistral Large 4. A question is typed at the top of the panel or picked from the examples. Data from the page can be attached to it with the share icon: one forecast day, the 14 days of a sector, a plot, the decision, the plan. Each question opens a new LibreChat conversation. The visible message is the question alone; the role, a short frame and the attached data travel as the conversation's instructions (LibreChat's `promptPrefix` URL parameter), so the grower never sees them; "Copier" puts the attached data on the clipboard for a conversation already open. Run LibreChat with `cd front/librechat && docker compose up -d` (see `front/librechat/README.md`), and set `VITE_LIBRECHAT_URL`, `VITE_LIBRECHAT_ENDPOINT=Mistral` and `VITE_LIBRECHAT_MODEL=mistral-large-4-0` in `front/.env`. The page has a dark theme (default) and a light one.
 
 ## Where to wire the agents
 
@@ -38,7 +38,7 @@ python3 front/scripts/export_seed.py
 | `src/data/farm.ts` (`runOf`) | `forecasts` and `sim2_daily` read from ClickHouse |
 | `src/lib/forecast.ts` (`decide`) | rows of `decisions` for the run; `quantilesFor` with the forecast anchored by the ask |
 | `src/components/Asks.tsx` (`onAnswer`) | `answer_ask` |
-| `src/lib/librechat.ts` (`compose`, `attach*`) | the text sent to the agent; replace with an agent id (`VITE_LIBRECHAT_AGENT_ID`) once stream D's agents are reachable from LibreChat |
+| `src/lib/librechat.ts` (`systemFor`, `attach*`) | the instructions and data sent to the agent; replace with an agent id (`VITE_LIBRECHAT_AGENT_ID`) once stream D's agents are reachable from LibreChat |
 | `src/components/Outbox.tsx` (`onStatus`) | a re-inserted `outbox` row, and the Langfuse link from `trace_id` |
 
 ## Design

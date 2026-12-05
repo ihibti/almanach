@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from 'react'
 import { LIBRECHAT_URL, chatUrl, type Attachment, type ChatTopic } from '../lib/librechat'
 import { UiIcon } from './Sprite'
 
@@ -10,10 +10,13 @@ interface Props {
   link: 'checking' | 'up' | 'down'
   suggestions: string[]
   attachments: Attachment[]
+  /** Mode sélection : la page montre les cases à cocher. */
+  picking: boolean
+  onPick: () => void
   onRemove: (id: string) => void
-  /** Texte exact qui partirait avec cette question. */
-  preview: (question: string) => string
   width: number
+  size: 'small' | 'large'
+  onSize: (s: 'small' | 'large') => void
   onWidth: (w: number) => void
   /** Question tapée par l'utilisateur : elle part avec les données de l'écran. */
   onQuestion: (q: string) => void
@@ -29,9 +32,8 @@ const LINK_TEXT = { checking: 'Connexion…', up: 'Connecté', down: 'Ne répond
 const MIN_W = 380
 const MAX_W = 960
 
-export function ChatDrawer({ open, topic, nonce, link, suggestions, attachments, onRemove, preview, width, onWidth, onQuestion, onRetry, onClose, onNew }: Props) {
+export function ChatDrawer({ open, topic, nonce, link, suggestions, attachments, picking, onPick, onRemove, width, size, onSize, onWidth, onQuestion, onRetry, onClose, onNew }: Props) {
   const [loaded, setLoaded] = useState(false)
-  const [showContext, setShowContext] = useState(false)
   const [question, setQuestion] = useState('')
   const [dragging, setDragging] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -54,7 +56,6 @@ export function ChatDrawer({ open, topic, nonce, link, suggestions, attachments,
 
   useEffect(() => {
     setLoaded(false)
-    setShowContext(false)
   }, [nonce])
 
   // Focus : sur le champ de question à l'ouverture, retour à l'élément d'origine à la fermeture.
@@ -87,10 +88,59 @@ export function ChatDrawer({ open, topic, nonce, link, suggestions, attachments,
     if (!dragging) return
     onWidth(Math.max(MIN_W, Math.min(Math.min(MAX_W, window.innerWidth - 80), window.innerWidth - e.clientX)))
   }
-  const wide = width >= 700
+  const large = size === 'large'
+
+  // Petite fenêtre : on la déplace en la tirant par son en-tête. Elle reste toujours entière dans l'écran.
+  const panel = useRef<HTMLElement>(null)
+  const [offset, setOffset] = useState({ x: 0, y: 0 })
+  const [moving, setMoving] = useState(false)
+  const grab = useRef<{ px: number; py: number; x: number; y: number; minX: number; maxX: number; minY: number; maxY: number } | null>(null)
+  const startMove = (e: PointerEvent<HTMLElement>) => {
+    if (large || e.button !== 0 || (e.target as HTMLElement).closest('button, a') || !panel.current) return
+    if (window.matchMedia('(max-width: 760px)').matches) return
+    const r = panel.current.getBoundingClientRect()
+    const m = 8
+    grab.current = {
+      px: e.clientX,
+      py: e.clientY,
+      x: offset.x,
+      y: offset.y,
+      minX: offset.x - (r.left - m),
+      maxX: offset.x + (window.innerWidth - m - r.right),
+      minY: offset.y - (r.top - m),
+      maxY: offset.y + (window.innerHeight - m - r.bottom),
+    }
+    e.currentTarget.setPointerCapture(e.pointerId)
+    setMoving(true)
+  }
+  const move = (e: PointerEvent<HTMLElement>) => {
+    const g = grab.current
+    if (!g) return
+    setOffset({
+      x: Math.max(g.minX, Math.min(g.maxX, g.x + e.clientX - g.px)),
+      y: Math.max(g.minY, Math.min(g.maxY, g.y + e.clientY - g.py)),
+    })
+  }
+  const endMove = () => {
+    grab.current = null
+    setMoving(false)
+  }
+  // Si la fenêtre du navigateur change de taille, le chat revient à sa place d'origine.
+  useEffect(() => {
+    const reset = () => setOffset({ x: 0, y: 0 })
+    window.addEventListener('resize', reset)
+    return () => window.removeEventListener('resize', reset)
+  }, [])
 
   return (
-    <aside className={`chat ${open ? 'is-open' : ''} ${dragging ? 'is-dragging' : ''}`} aria-label="Agent" aria-hidden={!open} inert={!open}>
+    <aside
+      ref={panel}
+      className={`chat is-${size} ${open ? 'is-open' : ''} ${dragging || moving ? 'is-dragging' : ''}`}
+      style={large ? undefined : ({ '--dx': `${offset.x}px`, '--dy': `${offset.y}px` } as CSSProperties)}
+      aria-label="Agent"
+      aria-hidden={!open}
+      inert={!open}
+    >
       <div
         className="chat-grip"
         role="separator"
@@ -109,7 +159,15 @@ export function ChatDrawer({ open, topic, nonce, link, suggestions, attachments,
         }}
       />
 
-      <header className="chat-head">
+      <header
+        className="chat-head"
+        title={large ? undefined : 'Glisser pour déplacer'}
+        onPointerDown={startMove}
+        onPointerMove={move}
+        onPointerUp={endMove}
+        onPointerCancel={endMove}
+        onDoubleClick={(e) => !(e.target as HTMLElement).closest('button, a') && setOffset({ x: 0, y: 0 })}
+      >
         <div className="chat-title">
           <h2>Agent</h2>
           <p>
@@ -123,7 +181,7 @@ export function ChatDrawer({ open, topic, nonce, link, suggestions, attachments,
               <button type="button" className="chat-btn" onClick={onNew} title="Nouvelle discussion, sans contexte" aria-label="Nouvelle discussion">
                 <UiIcon name="plus" size={14} />
               </button>
-              <a className="chat-btn" href={chatUrl(topic?.prompt, false)} target="_blank" rel="noopener noreferrer" title="Ouvrir dans un onglet" aria-label="Ouvrir dans un onglet">
+              <a className="chat-btn" href={chatUrl(topic, false)} target="_blank" rel="noopener noreferrer" title="Ouvrir dans un onglet" aria-label="Ouvrir dans un onglet">
                 <UiIcon name="external" size={14} />
               </a>
             </>
@@ -131,13 +189,13 @@ export function ChatDrawer({ open, topic, nonce, link, suggestions, attachments,
           <button
             type="button"
             className="chat-btn"
-            onClick={() => onWidth(wide ? 480 : Math.min(MAX_W, Math.round(window.innerWidth * 0.55)))}
-            title={wide ? 'Réduire le panneau' : 'Agrandir le panneau'}
-            aria-label={wide ? 'Réduire le panneau' : 'Agrandir le panneau'}
+            onClick={() => onSize(large ? 'small' : 'large')}
+            title={large ? 'Réduire en petite fenêtre' : 'Agrandir sur toute la hauteur'}
+            aria-label={large ? 'Réduire le chat en petite fenêtre' : 'Agrandir le chat sur toute la hauteur'}
           >
             <UiIcon name="expand" size={14} />
           </button>
-          <button type="button" className="chat-btn" onClick={onClose} title="Fermer (Échap)" aria-label="Fermer le panneau de l’agent">
+          <button type="button" className="chat-btn" onClick={onClose} title="Réduire (Échap)" aria-label="Réduire le chat">
             <UiIcon name="cross" size={12} />
           </button>
         </div>
@@ -158,14 +216,21 @@ export function ChatDrawer({ open, topic, nonce, link, suggestions, attachments,
             autoComplete="off"
             disabled={down}
           />
-          <button type="submit" className="btn btn-go" disabled={down || !question.trim()} aria-label="Envoyer la question" title={question.trim() ? preview(question.trim()) : undefined}>
+          <button type="submit" className="btn btn-go" disabled={down || !question.trim()} aria-label="Envoyer la question">
             <UiIcon name="send" size={14} />
           </button>
         </form>
+        <button type="button" className={`pick-toggle${picking ? ' is-on' : ''}`} onClick={onPick} aria-pressed={picking}>
+          <UiIcon name={picking ? 'check' : 'attach'} size={12} />
+          {picking ? 'Terminer la sélection' : 'Partager des données de la page'}
+        </button>
+        {picking && attachments.length === 0 && (
+          <p className="pick-hint">Dans la page, cochez des parcelles ou des jours, ou cliquez « Ajouter » sur la décision ou le plan.</p>
+        )}
         {attachments.length > 0 && (
           <div className="chat-attach">
             <p>
-              <b>Données jointes</b> à la prochaine question
+              <b>Sélection envoyée avec votre question</b>
               <button type="button" className="text-btn" onClick={copy} title="Pour les coller dans la discussion en cours">
                 {copied ? 'Copié' : 'Copier'}
               </button>
@@ -217,14 +282,14 @@ export function ChatDrawer({ open, topic, nonce, link, suggestions, attachments,
                 <b>Tapez une question</b> ci-dessus, ou choisissez-en une prête.
               </li>
               <li>
-                <b>Joignez des données de la page</b> avec l’icône <UiIcon name="attach" size={12} /> : un jour de prévision, une parcelle, la
-                décision, le plan. Elles s’ajoutent ici et partent avec votre question.
+                <b>Partagez des données de la page</b> : le lien ci-dessus fait apparaître des cases à cocher sur les parcelles et les jours, et un
+                bouton « Ajouter » sur la décision et le plan. Vous pouvez en choisir plusieurs. L’agent les reçoit avec votre question ; la discussion n’affiche que la question.
               </li>
               <li>
                 <b>Dans la page</b>, les liens « Demander à l’agent » posent directement une question sur le sujet concerné.
               </li>
               <li>
-                <b>Chaque question ouvre une nouvelle discussion.</b> Pour ajouter des données à une discussion en cours, joignez-les puis
+                <b>Chaque question ouvre une nouvelle discussion.</b> Pour ajouter des données à une discussion en cours, ajoutez-les puis
                 cliquez « Copier » et collez-les dans le message.
               </li>
             </ul>
@@ -237,22 +302,17 @@ export function ChatDrawer({ open, topic, nonce, link, suggestions, attachments,
         <>
           <div className="chat-context">
             <p>
-              <span>Question envoyée</span>
-              <b>{topic ? topic.label : 'Discussion vide, sans contexte'}</b>
-              {topic?.prompt && (
-                <button type="button" className="text-btn" onClick={() => setShowContext((v) => !v)} aria-expanded={showContext}>
-                  {showContext ? 'Masquer les données jointes' : 'Voir les données jointes'}
-                </button>
-              )}
+              <span>Votre question</span>
+              <b>{topic ? topic.label : 'Discussion vide'}</b>
             </p>
-            {showContext && topic?.prompt && <pre>{topic.prompt}</pre>}
+            {topic?.attached && topic.attached.length > 0 && <p className="chat-with">Avec : {topic.attached.join(', ')}</p>}
           </div>
           <div className="chat-body">
             {link === 'up' && (
               <iframe
                 key={nonce}
                 title="LibreChat"
-                src={chatUrl(topic?.prompt)}
+                src={chatUrl(topic)}
                 className="chat-frame"
                 onLoad={() => setLoaded(true)}
                 allow="clipboard-write; microphone"

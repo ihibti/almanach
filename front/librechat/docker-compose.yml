@@ -9,6 +9,7 @@ services:
       - "3080:3080"
     depends_on:
       - mongodb
+      - mistral-proxy
     restart: unless-stopped
     env_file: .env
     environment:
@@ -16,6 +17,8 @@ services:
       PORT: 3080
       MONGO_URI: mongodb://mongodb:27017/LibreChat
       CONFIG_PATH: /app/librechat.yaml
+      # Mistral goes through the relay below, which removes the reasoning chunks LibreChat cannot display.
+      MISTRAL_BASE_URL: http://mistral-proxy:8080/v1
       DOMAIN_CLIENT: http://localhost:3080
       DOMAIN_SERVER: http://localhost:3080
       SEARCH: "false"
@@ -31,6 +34,14 @@ services:
       - ./librechat.yaml:/app/librechat.yaml:ro
       - librechat-uploads:/app/uploads
       - librechat-images:/app/client/public/images
+
+  mistral-proxy:
+    image: python:3.12-alpine
+    container_name: farmanach-mistral-proxy
+    restart: unless-stopped
+    command: python /app/mistral_proxy.py
+    volumes:
+      - ./mistral_proxy.py:/app/mistral_proxy.py:ro
 
   mongodb:
     image: mongo:7

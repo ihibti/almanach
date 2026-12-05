@@ -2,6 +2,7 @@ import { RULE, SECTORS, dayMonth, longDay } from '../data/farm'
 import { decide, fr, pct, roundCost, type Answers } from '../lib/forecast'
 import { attachDecision, attachPlan, type Attachment } from '../lib/librechat'
 import type { Status } from '../lib/view'
+import { AddButton } from './AddButton'
 import { UiIcon } from './Sprite'
 
 interface Props {
@@ -11,6 +12,7 @@ interface Props {
   onStatus: (id: string, s: Status) => void
   onAsk: (question: string, attach: Attachment[]) => void
   onShare: (a: Attachment) => void
+  attached: Set<string>
 }
 
 export interface Plan {
@@ -50,7 +52,7 @@ export function planText(cutoff: string, answers: Answers): Plan | null {
   }).sort((x, y) => x.a - y.a)
   return {
     id: `${cutoff}-start`,
-    title: `Tour d’eau à partir de ${longDay(cutoff, 1)}`,
+    title: `Arrosage à partir de ${longDay(cutoff, 1)}`,
     lines: [
       `${RULE.passMm} mm par passage, ${d.duration} jours, ${roundCost().toLocaleString('fr-FR')} €.`,
       `${pct(d.probability)} de chances que la parcelle la plus exposée manque d’eau avant son passage, au-dessus des 16 % qui justifient un tour.`,
@@ -59,7 +61,7 @@ export function planText(cutoff: string, answers: Answers): Plan | null {
   }
 }
 
-export function Outbox({ cutoff, answers, status, onStatus, onAsk, onShare }: Props) {
+export function Outbox({ cutoff, answers, status, onStatus, onAsk, onShare, attached }: Props) {
   const plan = planText(cutoff, answers)
   const s = plan ? (status[plan.id] ?? 'pending') : 'pending'
 
@@ -122,10 +124,9 @@ export function Outbox({ cutoff, answers, status, onStatus, onAsk, onShare }: Pr
               <UiIcon name="chat" size={12} />
               Discuter avec l’agent
             </button>
-            <button type="button" className="text-btn chat-link" onClick={() => onShare(attachPlan(plan))}>
-              <UiIcon name="attach" size={12} />
-              Joindre à ma question
-            </button>
+            <AddButton added={attached.has('plan')} onClick={() => onShare(attachPlan(plan))}>
+              Ajouter ce plan à ma question
+            </AddButton>
           </div>
           <p className="trace-note">Décision de la règle de référence. La trace Langfuse s’affichera ici quand les agents seront branchés.</p>
         </div>

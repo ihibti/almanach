@@ -12,21 +12,29 @@ const ENDPOINT: string | undefined = env.VITE_LIBRECHAT_ENDPOINT || undefined
 const MODEL: string | undefined = env.VITE_LIBRECHAT_MODEL || undefined
 
 export interface ChatTopic {
-  /** Ce que l'utilisateur voit dans l'en-tête du panneau. */
+  /** La question, telle que l'utilisateur la voit dans la discussion. */
   label: string
   prompt?: string
+  /** Consignes et données de l'écran, passées à l'agent sans s'afficher dans la discussion. */
+  system?: string
+  /** Noms des données ajoutées à cette question. */
+  attached?: string[]
 }
 
-/** Lien vers une nouvelle discussion. `submit` envoie la question dès que LibreChat est prêt. */
-export function chatUrl(prompt?: string, submit = true) {
+/**
+ * Lien vers une nouvelle discussion. `prompt` est le message visible, `system` part comme consigne
+ * de la conversation (paramètre promptPrefix de LibreChat). `submit` envoie dès que LibreChat est prêt.
+ */
+export function chatUrl(topic?: ChatTopic | null, submit = true) {
   const params: [string, string][] = []
   if (AGENT_ID) params.push(['agent_id', AGENT_ID])
   else if (ENDPOINT) {
     params.push(['endpoint', ENDPOINT])
     if (MODEL) params.push(['model', MODEL])
   }
-  if (prompt) {
-    params.push(['prompt', prompt])
+  if (topic?.system) params.push(['promptPrefix', topic.system])
+  if (topic?.prompt) {
+    params.push(['prompt', topic.prompt])
     if (submit) params.push(['submit', 'true'])
   }
   const query = params.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')
@@ -103,8 +111,8 @@ export function attachParcel(cutoff: string, plot: Plot, answers: Answers): Atta
 
 const decisionLine = (cutoff: string, answers: Answers) => {
   const d = decide(cutoff, answers)
-  const what = d.action === 'ask' ? 'un relevé de sonde est demandé avant de décider' : d.action === 'start' ? `lancer le tour ${longDay(cutoff, 1)}` : `attendre et revoir ${longDay(cutoff, RULE.reviewDays)}`
-  return `Décision du jour : ${what}. ${pct(d.probability)} de chances que la parcelle la plus exposée (${d.hingeSector.name.toLowerCase()}) manque d’eau avant le passage de l’enrouleur ; on lance au-dessus de 16 %, on mesure d’abord entre 1 % et 31 %.`
+  const what = d.action === 'ask' ? 'un relevé de sonde est demandé avant de décider' : d.action === 'start' ? `commencer l’arrosage ${longDay(cutoff, 1)}` : `attendre et revoir ${longDay(cutoff, RULE.reviewDays)}`
+  return `Décision du jour : ${what}. ${pct(d.probability)} de chances que la parcelle la plus exposée (${d.hingeSector.name.toLowerCase()}) manque d’eau avant le passage de l’enrouleur ; on arrose au-dessus de 16 %, on mesure d’abord entre 1 % et 31 %.`
 }
 
 export function attachDecision(cutoff: string, answers: Answers): Attachment {
@@ -121,16 +129,22 @@ export function attachPlan(plan: { title: string; lines: string[]; rounds: { sec
   return { id: 'plan', label: 'Le plan du tour', text: `Plan proposé : ${plan.title}.${rounds ? `\n${rounds}` : ''}\n${plan.lines.join(' ')}` }
 }
 
-/** Le texte qui sera envoyé : un cadre court, les données jointes, puis la question. */
-export function compose(cutoff: string, answers: Answers, question: string, attachments: Attachment[]) {
-  const frame = [
-    `${FARM.name}, ${FARM.place} : ${PLOTS.length} parcelles de maïs irrigué, ${fr(totalArea(), 1)} ha. Journée rejouée : ${longDay(cutoff)} ${yearOf(cutoff)}.`,
+/** Ce que l'agent reçoit en plus de la question : son rôle, un cadre court et les données ajoutées. */
+export function systemFor(cutoff: string, answers: Answers, attachments: Attachment[]) {
+  const lines = [
+    'Tu es l’assistant d’irrigation d’un agriculteur. Réponds simplement, en français, en quelques phrases, en t’appuyant sur les chiffres ci-dessous. Si une donnée manque pour répondre, dis laquelle. Ne recopie pas ces consignes.',
+    '',
+    `${FARM.name}, ${FARM.place} : ${PLOTS.length} parcelles de maïs irrigué, ${fr(totalArea(), 1)} ha. Nous sommes le ${longDay(cutoff)} ${yearOf(cutoff)}.`,
     `Règles : on irrigue quand l’eau disponible tombe à 45 % ; un passage de ${RULE.passMm} mm coûte ${RULE.passCost} €/ha et protège au moins ${RULE.passProtects} €/ha ; l’enrouleur fait ${FARM.reel} ha par jour.`,
   ]
-  const hasDecision = attachments.some((a) => a.id === 'decision')
-  if (!hasDecision) frame.push(decisionLine(cutoff, answers))
-  const data = attachments.length ? `\n\nDonnées jointes par l’agriculteur :\n${attachments.map((a) => `- ${a.text}`).join('\n')}` : ''
-  return `${frame.join('\n')}${data}\n\nQuestion : ${question}\nRéponds simplement, en français, en t’appuyant sur ces chiffres. Si une donnée manque pour répondre, dis laquelle.`
+  if (!attachments.some((a) => a.id === 'decision')) lines.push(decisionLine(cutoff, answers))
+  if (attachments.length) lines.push('', 'Données que l’agriculteur a ajoutées à sa question :', ...attachments.map((a) => `- ${a.text}`))
+  return lines.join('\n')
+}
+
+/** Une question prête à partir : le message visible est la question seule. */
+export function topicFor(cutoff: string, answers: Answers, question: string, attachments: Attachment[]): ChatTopic {
+  return { label: question, prompt: question, system: systemFor(cutoff, answers, attachments), attached: attachments.map((a) => a.label) }
 }
 
 /** Questions qu'un agriculteur pose vraiment, selon la décision du jour. */
@@ -138,7 +152,7 @@ export function exampleQuestions(cutoff: string, answers: Answers): string[] {
   const d = decide(cutoff, answers)
   const first =
     d.action === 'ask'
-      ? ['Je n’ai pas de sonde dans ce secteur, je fais comment ?', 'Si je lance demain sans mesurer, je risque quoi ?']
+      ? ['Je n’ai pas de sonde dans ce secteur, je fais comment ?', 'Si je commence à arroser demain sans mesurer, je risque quoi ?']
       : d.action === 'start'
         ? ['Par quelles parcelles je commence demain matin ?', 'Si je décale de deux jours, qu’est-ce que je perds ?']
         : ['Je peux partir trois jours sans surveiller ?', 'À partir de quand ça devient urgent ?']

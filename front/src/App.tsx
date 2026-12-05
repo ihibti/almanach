@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
+import farmanachLogo from './assets/farmanach-logo.png'
 import { Asks } from './components/Asks'
 import { ChatDrawer } from './components/ChatDrawer'
 import { DecisionCard } from './components/Decision'
@@ -12,7 +13,7 @@ import { UiIcon } from './components/Sprite'
 import { DATES, DEMO_DATES, FARM, HORIZON, PLOTS, SECTORS, dayMonth, longDay, yearOf } from './data/farm'
 import { baseDecision, decide, fr, pct, totalArea, type Answers } from './lib/forecast'
 import { useReducedMotion, useTicker } from './lib/hooks'
-import { attachDecision, attachParcel, compose, exampleQuestions, isReachable, type Attachment, type ChatTopic } from './lib/librechat'
+import { attachDecision, attachParcel, exampleQuestions, topicFor, isReachable, type Attachment, type ChatTopic } from './lib/librechat'
 import { mapView, type MapView, type Status } from './lib/view'
 
 function story(view: MapView) {
@@ -42,15 +43,21 @@ export default function App() {
 
   // Données de l'écran que l'utilisateur a choisi de joindre à sa prochaine question.
   const [attachments, setAttachments] = useState<Attachment[]>([])
-  const share = (a: Attachment) => {
-    setAttachments((list) => (list.some((x) => x.id === a.id) ? list : [...list, a]))
-    setChat((c) => ({ ...c, open: true }))
+  // Mode sélection : les cases à cocher et boutons « Ajouter » n'apparaissent que sur demande, et le chat s'ouvre.
+  const [picking, setPicking] = useState(false)
+  const togglePicking = () => {
+    setPicking((p) => !p)
+    if (!picking) setChat((c) => ({ ...c, open: true }))
   }
+  const attachedIds = new Set(attachments.map((a) => a.id))
+  // Ajoute la donnée à la sélection, ou la retire si elle y est déjà.
+  const share = (a: Attachment) => setAttachments((list) => (list.some((x) => x.id === a.id) ? list.filter((x) => x.id !== a.id) : [...list, a]))
   /** Envoie une question : les données jointes, plus celles que le lien cliqué apporte. */
   const ask = (question: string, extra: Attachment[] = []) => {
     const all = [...attachments, ...extra.filter((e) => !attachments.some((a) => a.id === e.id))]
-    openChat({ label: question, prompt: compose(cutoff, answers, question, all) })
+    openChat(topicFor(cutoff, answers, question, all))
     setAttachments([])
+    setPicking(false)
   }
   const closeChat = useCallback(() => setChat((c) => ({ ...c, open: false })), [])
 
@@ -97,7 +104,18 @@ export default function App() {
       return next
     })
 
+  // En-tête : pleine largeur en haut de page, puis pilule flottante dès qu'on fait défiler.
+  const [compact, setCompact] = useState(false)
+  useEffect(() => {
+    const onScroll = () => setCompact(window.scrollY > 24)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
   const [chatWidth, setChatWidth] = useState(480)
+  // Petit : fenêtre flottante en bas à droite. Grand : panneau ancré sur toute la hauteur.
+  const [chatSize, setChatSize] = useState<'small' | 'large'>('small')
   // « / » ouvre le panneau de l'agent, prêt à recevoir une question.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -119,11 +137,11 @@ export default function App() {
   useEffect(checkLink, [checkLink])
 
   return (
-    <div className={chat.open ? 'shell chat-open' : 'shell'} style={{ '--chat-w': `${chatWidth}px` } as CSSProperties}>
-      <header className="top">
+    <div className={`shell${chat.open && chatSize === 'large' ? ' chat-open' : ''}${picking ? ' is-picking' : ''}`} style={{ '--chat-w': `${chatWidth}px` } as CSSProperties}>
+      <header className={compact ? 'top compact' : 'top'}>
         <div className="top-in">
           <div className="farm-id">
-            <span className="wordmark">Farmanach</span>
+            <span className="wordmark"><img className="brand-logo" src={farmanachLogo} alt="Farmanach" width={150} height={50} /></span>
             <span className="farm-text">
               <b>{FARM.name}</b>
               <span>
@@ -134,7 +152,7 @@ export default function App() {
 
           <a className={`top-status is-${decision.action}`} href="#decision" title="Aller à la décision">
             <i aria-hidden="true" />
-            <span>{decision.action === 'ask' ? 'Relevé attendu' : decision.action === 'start' ? 'Tour à lancer' : 'On attend'}</span>
+            <span>{decision.action === 'ask' ? 'Relevé attendu' : decision.action === 'start' ? 'Arrosage à commencer' : 'On attend'}</span>
             <b className="mono">{pct(decision.probability)}</b>
           </a>
 
@@ -173,24 +191,13 @@ export default function App() {
             >
               <UiIcon name={theme === 'dark' ? 'sun' : 'moon'} size={15} />
             </button>
-            <button
-              type="button"
-              className="btn btn-chat"
-              onClick={() => (chat.open ? closeChat() : setChat((c) => ({ ...c, open: true })))}
-              aria-expanded={chat.open}
-              title={link === 'up' ? 'Agent connecté' : link === 'down' ? 'LibreChat ne répond pas' : 'Connexion à LibreChat…'}
-            >
-              <i className={`dot dot-${link}`} aria-hidden="true" />
-              <span>Agent</span>
-              <kbd>/</kbd>
-            </button>
           </div>
         </div>
       </header>
 
       <main className="page">
         <div className="hero" id="decision">
-          <DecisionCard cutoff={cutoff} answers={answers} onAsk={(q) => ask(q, [attachDecision(cutoff, answers)])} onShare={() => share(attachDecision(cutoff, answers))} />
+          <DecisionCard cutoff={cutoff} answers={answers} onAsk={(q) => ask(q, [attachDecision(cutoff, answers)])} onShare={() => share(attachDecision(cutoff, answers))} added={attachedIds.has('decision')} />
 
           <section className="map-block" aria-labelledby="map-title">
             <div className="map-head">
@@ -211,7 +218,7 @@ export default function App() {
 
         <div className="work">
           <Asks cutoff={cutoff} answers={answers} onAnswer={(v) => setAnswers(v === undefined ? {} : { probe: v })} onShow={showSector} onAsk={ask} />
-          <Outbox cutoff={cutoff} answers={answers} status={status} onStatus={(id, s) => setStatus((x) => ({ ...x, [id]: s }))} onAsk={ask} onShare={share} />
+          <Outbox cutoff={cutoff} answers={answers} status={status} onStatus={(id, s) => setStatus((x) => ({ ...x, [id]: s }))} onAsk={ask} onShare={share} attached={attachedIds} />
         </div>
 
         <DeskRun cutoff={cutoff} />
@@ -226,10 +233,11 @@ export default function App() {
           onSector={setSector}
           onAsk={(q) => ask(q)}
           onShare={(id) => share(attachParcel(cutoff, PLOTS.find((p) => p.id === id)!, answers))}
+          attached={attachedIds}
         />
 
         <div id="forecast">
-          <Forecast cutoff={cutoff} day={day} sector={sector} answers={answers} approved={approved} onDay={setDay} onSector={setSector} onAsk={ask} onShare={share} />
+          <Forecast cutoff={cutoff} day={day} sector={sector} answers={answers} approved={approved} onDay={setDay} onSector={setSector} onAsk={ask} onShare={share} attached={attachedIds} />
         </div>
 
         <p className="foot">
@@ -240,6 +248,38 @@ export default function App() {
         </p>
       </main>
 
+      {attachments.length > 0 && !chat.open && (
+        <div className="pick-bar" role="region" aria-label="Données sélectionnées pour l’agent">
+          <p>
+            <b>
+              {attachments.length} donnée{attachments.length > 1 ? 's' : ''} sélectionnée{attachments.length > 1 ? 's' : ''}
+            </b>
+            <span>{attachments.map((a) => a.label).join(', ')}</span>
+          </p>
+          <button type="button" className="btn btn-go" onClick={() => setChat((c) => ({ ...c, open: true }))}>
+            <UiIcon name="chat" size={14} />
+            Poser ma question à l’agent
+          </button>
+          <button type="button" className="btn" onClick={() => setAttachments([])}>
+            Tout désélectionner
+          </button>
+        </div>
+      )}
+
+      {!chat.open && (
+        <button
+          type="button"
+          className="launcher"
+          onClick={() => setChat((c) => ({ ...c, open: true }))}
+          title={link === 'up' ? 'Ouvrir le chat avec l’agent' : link === 'down' ? 'LibreChat ne répond pas' : 'Connexion à LibreChat…'}
+        >
+          <i className={`dot dot-${link}`} aria-hidden="true" />
+          <UiIcon name="chat" size={18} />
+          <span>Demander à l’agent</span>
+          <kbd>/</kbd>
+        </button>
+      )}
+
       <ChatDrawer
         open={chat.open}
         topic={chat.topic}
@@ -247,10 +287,13 @@ export default function App() {
         link={link}
         suggestions={exampleQuestions(cutoff, answers)}
         attachments={attachments}
+        picking={picking}
+        onPick={togglePicking}
         onRemove={(id) => setAttachments((list) => list.filter((a) => a.id !== id))}
-        preview={(q) => compose(cutoff, answers, q, attachments)}
         onQuestion={(q) => ask(q)}
         width={chatWidth}
+        size={chatSize}
+        onSize={setChatSize}
         onWidth={setChatWidth}
         onRetry={checkLink}
         onClose={closeChat}

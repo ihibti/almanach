@@ -12,7 +12,8 @@ endpoints:
   custom:
     - name: "Mistral"
       apiKey: "${MISTRAL_API_KEY}"
-      baseURL: "https://api.mistral.ai/v1"
+      # https://api.mistral.ai/v1, or the relay in docker-compose.yml (see mistral_proxy.py).
+      baseURL: "${MISTRAL_BASE_URL}"
       models:
         # Mistral Large 4 is the chat model. The list is fixed so the picker cannot drift to another model.
         default: ["mistral-large-4-0"]

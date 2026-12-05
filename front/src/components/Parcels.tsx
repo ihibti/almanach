@@ -1,6 +1,5 @@
 import { PLOTS, RULE, dayMonth, runOf } from '../data/farm'
 import { chances, crossing, decide, fr, pct, sectorById, type Answers } from '../lib/forecast'
-import { UiIcon } from './Sprite'
 
 interface Props {
   cutoff: string
@@ -10,20 +9,23 @@ interface Props {
   onSector: (id: string) => void
   onAsk: (question: string) => void
   onShare: (plotId: string) => void
+  attached: Set<string>
 }
 
 /** Les 20 parcelles, dans l'ordre de passage de l'enrouleur. */
-export function Parcels({ cutoff, answers, approved, selected, onSector, onAsk, onShare }: Props) {
+export function Parcels({ cutoff, answers, approved, selected, onSector, onAsk, onShare, attached }: Props) {
   const d = decide(cutoff, answers)
   const rows = [...PLOTS].sort((a, b) => d.watered[a.id] - d.watered[b.id] || a.id.localeCompare(b.id))
   const cross: Record<string, ReturnType<typeof crossing>> = {}
-  const state = d.action === 'start' ? (approved ? 'Validé' : 'Proposé') : 'Si le tour partait demain'
+  const allPicked = rows.every((p) => attached.has(`plot-${p.id}`))
+  const state = d.action === 'start' ? (approved ? 'Validé' : 'Proposé') : 'Si l’arrosage commençait demain'
 
   return (
     <section className="parcels" aria-labelledby="parcels-title">
       <div className="fc-head">
         <h2 id="parcels-title">Parcelles</h2>
         <p className="head-note">
+          Cochez des parcelles pour les envoyer à l’agent.{' '}
           {PLOTS.length} parcelles, {fr(PLOTS.reduce((s, p) => s + p.area, 0), 2)} ha, dans l’ordre de passage de l’enrouleur
         </p>
       </div>
@@ -31,6 +33,16 @@ export function Parcels({ cutoff, answers, approved, selected, onSector, onAsk, 
         <table className="grid">
           <thead>
             <tr>
+              <th scope="col" className="cell-check">
+                <label title={allPicked ? 'Tout désélectionner' : 'Tout sélectionner'}>
+                  <input
+                    type="checkbox"
+                    checked={allPicked}
+                    onChange={() => rows.filter((p) => attached.has(`plot-${p.id}`) === allPicked).forEach((p) => onShare(p.id))}
+                  />
+                  <span className="sr-only">Sélectionner toutes les parcelles pour l’agent</span>
+                </label>
+              </th>
               <th scope="col" className="num">Ordre</th>
               <th scope="col">Parcelle (RPG 2023)</th>
               <th scope="col">Secteur</th>
@@ -39,9 +51,6 @@ export function Parcels({ cutoff, answers, approved, selected, onSector, onAsk, 
               <th scope="col">Seuil atteint vers</th>
               <th scope="col">Risque avant passage</th>
               <th scope="col">Arrosage ({state.toLowerCase()})</th>
-              <th scope="col">
-                <span className="sr-only">Joindre</span>
-              </th>
             </tr>
           </thead>
           <tbody>
@@ -53,6 +62,12 @@ export function Parcels({ cutoff, answers, approved, selected, onSector, onAsk, 
               const hinge = p.id === d.hinge.id
               return (
                 <tr key={p.id} className={`${s.id === selected ? 'is-sel' : ''} ${hinge ? 'is-hinge' : ''}`} onClick={() => onSector(s.id)}>
+                  <td className="cell-check">
+                    <label onClick={(e) => e.stopPropagation()}>
+                      <input type="checkbox" checked={attached.has(`plot-${p.id}`)} onChange={() => onShare(p.id)} />
+                      <span className="sr-only">Sélectionner la parcelle {p.id.replace('2023-', '')} pour l’agent</span>
+                    </label>
+                  </td>
                   <td className="num" data-label="Ordre">{i + 1}</td>
                   <td data-label="Parcelle" className="cell-id">
                     <span className="mono">{p.id.replace('2023-', '')}</span>
@@ -77,20 +92,6 @@ export function Parcels({ cutoff, answers, approved, selected, onSector, onAsk, 
                     </span>
                   </td>
                   <td data-label="Arrosage">{dayMonth(cutoff, d.watered[p.id])}</td>
-                  <td className="cell-share">
-                    <button
-                      type="button"
-                      className="share"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onShare(p.id)
-                      }}
-                      title="Joindre cette parcelle à ma question"
-                      aria-label={`Joindre la parcelle ${p.id.replace('2023-', '')} à ma question`}
-                    >
-                      <UiIcon name="attach" size={12} />
-                    </button>
-                  </td>
                 </tr>
               )
             })}

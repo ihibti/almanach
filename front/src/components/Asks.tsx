@@ -55,7 +55,7 @@ function impact(cutoff: string, ask: Ask): Impact {
     limit,
     expected: readingFromSwi(s, runOf(cutoff)[s.id].obs),
     hot: 'low',
-    low: { when: `${fr(limit, 1)} % ou moins`, label: 'On lance', then: `Pas assez de réserve pour tenir jusqu’au passage de l’enrouleur : le tour part ${longDay(cutoff, 1)}.` },
+    low: { when: `${fr(limit, 1)} % ou moins`, label: 'On arrose', then: `Pas assez de réserve pour tenir jusqu’au passage de l’enrouleur : l’arrosage commence ${longDay(cutoff, 1)}.` },
     high: {
       when: `Plus de ${fr(limit, 1)} %`,
       label: 'On attend',
@@ -209,7 +209,7 @@ export function Asks({ cutoff, answers, onAnswer, onShow, onAsk }: Props) {
       {!ask ? (
         <p className="box-intro">
           {base.action === 'start'
-            ? 'Aucune : la prévision suffit pour décider de lancer le tour.'
+            ? 'Aucune : la prévision suffit pour décider quand arroser.'
             : 'Aucune : la prévision suffit pour décider d’attendre.'}
         </p>
       ) : answers.probe === undefined ? (
