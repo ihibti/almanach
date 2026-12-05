@@ -1,4 +1,4 @@
-# Almanach
+# Farmalmanach
 
 A farm advisory desk that acts before the problem shows up. Timestral forecasts the state of each plot (root-zone water, minimum temperature) with a range around every day. Agents led by Mistral Large 4 turn those ranges into a prescription an agronomist would sign: irrigate or hold, protect against frost or not, stay off the field or go. When the range is too wide to decide, the agent asks the grower for a measurement instead of guessing.
 
