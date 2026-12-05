@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+import uuid
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 
@@ -8,6 +9,9 @@ import numpy as np
 
 from farmanach.config import settings
 from farmanach.core.quantiles import QUANTILE_LEVELS, prob_below_many
+from farmanach.core.runbook import load_runbook
+from farmanach.db import insert_rows, query_rows
+from farmanach.forecast.windows import left_pad
 
 BATCH_SIZE = 512
 VARIABLE = "swi"
@@ -75,3 +79,60 @@ def forecast_rows(
                 }
             )
     return rows
+
+
+def contexts_from_rows(rows: Sequence[Mapping], cutoff: date, context_days: int) -> tuple[list[int], np.ndarray]:
+    current = [row for row in rows if row["last_date"] == cutoff]
+    cell_ids = [int(row["cell_id"]) for row in current]
+    if not cell_ids:
+        return [], np.empty((0, context_days), dtype=np.float32)
+    return cell_ids, np.stack([left_pad(np.asarray(row["series"], dtype=np.float32), context_days) for row in current])
+
+
+def apply_overrides(cell_ids: Sequence[int], contexts: np.ndarray, overrides: Mapping[int, float]) -> np.ndarray:
+    unknown = sorted(set(overrides) - set(cell_ids))
+    if unknown:
+        raise ValueError(f"override for cells that have no context at this cutoff: {unknown}")
+    adjusted = np.array(contexts, dtype=np.float32, copy=True)
+    for position, cell_id in enumerate(cell_ids):
+        if cell_id in overrides:
+            adjusted[position, -1] = overrides[cell_id]
+    return adjusted
+
+
+def read_contexts(cutoff: date, context_days: int, cell_ids: Sequence[int] | None = None) -> tuple[list[int], np.ndarray]:
+    database = settings().clickhouse_database
+    cell_filter = "AND cell_id IN %(cells)s" if cell_ids else ""
+    rows = query_rows(
+        f"""
+        SELECT cell_id, max(date) AS last_date, arrayMap(pair -> pair.2, arraySort(groupArray((date, swi)))) AS series
+        FROM {database}.sim2_daily FINAL
+        WHERE date > %(start)s AND date <= %(cutoff)s {cell_filter}
+        GROUP BY cell_id
+        ORDER BY cell_id
+        """,
+        {"start": cutoff - timedelta(days=context_days), "cutoff": cutoff, "cells": list(cell_ids or [])},
+    )
+    return contexts_from_rows(rows, cutoff, context_days)
+
+
+def forecast_cutoff(
+    cutoff: date,
+    model_size: str = "5M",
+    inputs: str = "history",
+    horizon: int = 14,
+    context_days: int = 730,
+    cell_ids: Sequence[int] | None = None,
+    overrides: Mapping[int, float] | None = None,
+    anchored_by: str = "",
+) -> str:
+    if inputs != "history":
+        raise ValueError(f"inputs {inputs!r} is not available yet; only 'history' is")
+    ids, contexts = read_contexts(cutoff, context_days, cell_ids)
+    if not ids:
+        raise ValueError(f"sim2_daily has no cell with an observation on {cutoff}")
+    contexts = apply_overrides(ids, contexts, overrides or {})
+    quantiles = forecast_quantiles(contexts, model_size, horizon)
+    run_id = f"{model_size}-{inputs}-{cutoff.isoformat()}-{uuid.uuid4().hex[:8]}"
+    insert_rows("forecasts", forecast_rows(run_id, ids, cutoff, quantiles, model_size, inputs, load_runbook().trigger_swi, anchored_by))
+    return run_id

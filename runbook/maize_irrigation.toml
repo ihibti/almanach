@@ -1,0 +1,30 @@
+[trigger_swi]
+value = 0.45
+note = "FAO-56 lets maize use the fraction p = 0.55 of the available water before stress, so irrigation is due when 0.45 of it remains. SWI is 0 at wilting point and 1 at field capacity."
+source = "https://www.fao.org/4/x0490e/x0490e0e.htm"
+
+[pass_cost_eur_ha]
+value = 40.0
+note = "One 30 mm pass, 2024."
+source = "https://www.reussir.fr/grandes-cultures/irrigation-du-mais-bien-positionner-le-dernier-tour-deau-en-fonction-de-lhumidite-du-grain"
+
+[pass_loss_eur_ha]
+value = 250.0
+note = "Derived: more than 10 q/ha lost per skipped 30 mm pass (2025, a drought year) at 248.50 EUR/t (Bordeaux, 5 November 2026)."
+source = "https://www.arvalis.fr/infos-techniques/mais-grain-une-campagne-2025-entre-secheresse-et-canicules"
+price_source = "https://www.reussir.fr/articles/marche-des-oleagineux-du-5-novembre-2026-les-cours-des-cereales-toujours-la-baisse"
+
+[critical_window]
+value = "15 leaves to 10-15 days after female flowering"
+note = "Where to concentrate water when it is limited."
+source = "https://www.arvalis.fr/infos-techniques/mais-comment-adapter-lirrigation-en-cas-de-ressources-en-eau-limitees"
+
+[band]
+value = 0.15
+note = "Team choice, not sourced: within this distance of the cost-loss ratio the forecast alone does not decide."
+source = ""
+
+[review_days]
+value = 3
+note = "Team choice, not sourced: days until the decision is looked at again after a wait."
+source = ""
