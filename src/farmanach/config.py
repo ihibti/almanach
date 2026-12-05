@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 
 from dotenv import load_dotenv
 
@@ -32,7 +33,7 @@ def _port(raw: str) -> int:
 
 def settings(env: Mapping[str, str] | None = None) -> Settings:
     if env is None:
-        load_dotenv()
+        load_dotenv(Path.cwd() / ".env")
         env = os.environ
     return Settings(
         clickhouse_host=env.get("CLICKHOUSE_HOST", "localhost"),
