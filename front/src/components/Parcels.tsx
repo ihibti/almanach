@@ -52,7 +52,12 @@ export function Parcels({ cutoff, answers, approved, selected, onSector }: Props
                     <span className="mono">{p.id.replace('2023-', '')}</span>
                     {hinge && <span className="tag tag-ink">La plus exposée</span>}
                   </td>
-                  <td data-label="Secteur">{s.name.replace('Secteur ', '')}</td>
+                  <td data-label="Secteur">
+                    <span className="sname">
+                      <i className="sdot" style={{ background: s.color }} aria-hidden="true" />
+                      {s.name.replace('Secteur ', '')}
+                    </span>
+                  </td>
                   <td className="num" data-label="Surface">{fr(p.area, 2)} ha</td>
                   <td className="num" data-label="Eau aujourd’hui">{pct(runOf(cutoff)[s.id].obs)}</td>
                   <td data-label="Seuil atteint vers">{cross[s.id].median ? dayMonth(cutoff, cross[s.id].median!) : 'après 14 jours'}</td>

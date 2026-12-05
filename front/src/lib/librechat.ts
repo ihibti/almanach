@@ -89,3 +89,19 @@ export function topicForSector(cutoff: string, sector: Sector, answers: Answers)
     prompt: `${context(cutoff, answers, sector)}\n\nQuand faut-il irriguer ce secteur, et avec quelle certitude ?`,
   }
 }
+
+/** Questions proposées dans le panneau, selon la décision du jour. Chacune part avec les données de l'écran. */
+export function suggestions(cutoff: string, answers: Answers): ChatTopic[] {
+  const d = decide(cutoff, answers)
+  const ctx = context(cutoff, answers)
+  const first =
+    d.action === 'ask'
+      ? ['Pourquoi as-tu besoin d’un relevé ?', 'Que se passe-t-il si je ne mesure pas ?']
+      : d.action === 'start'
+        ? ['Pourquoi lancer le tour maintenant ?', 'Que coûte un report de deux jours ?']
+        : ['Pourquoi attendre ?', 'Qu’est-ce qui ferait changer la décision ?']
+  return [...first, 'Quelle parcelle est la plus exposée, et pourquoi ?', 'À quel point cette prévision est-elle fiable ?'].map((q) => ({
+    label: q,
+    prompt: `${ctx}\n\n${q} Réponds simplement, en t’appuyant sur ces chiffres.`,
+  }))
+}

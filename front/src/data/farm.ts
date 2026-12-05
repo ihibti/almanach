@@ -36,7 +36,12 @@ export interface Sector {
   fc: number
   plots: Plot[]
   area: number
+  /** Couleur d'identité du secteur (fixe : elle ne dépend pas de son état). */
+  color: string
 }
+
+/** Teintes d'identité, distinctes des couleurs d'état (vert, bleu, rouge). */
+const SECTOR_COLORS = ['#b08cf5', '#f08a4b', '#2cc7c0', '#ec6fa8', '#9aa3ad']
 
 export const PLOTS: Plot[] = seed.plots
 
@@ -66,10 +71,11 @@ const NAMES = sectorNames(seed.cells)
 export const SECTORS: Sector[] = seed.cells
   .map((c) => {
     const plots = PLOTS.filter((p) => p.cell === c.id)
-    return { id: c.id, name: NAMES[c.id], wp: c.wp, fc: c.fc, plots, area: plots.reduce((s, p) => s + p.area, 0) }
+    return { id: c.id, name: NAMES[c.id], wp: c.wp, fc: c.fc, plots, area: plots.reduce((s, p) => s + p.area, 0), color: '' }
   })
   .filter((s) => s.plots.length > 0)
   .sort((a, b) => b.area - a.area)
+  .map((s, i) => ({ ...s, color: SECTOR_COLORS[Math.min(i, SECTOR_COLORS.length - 1)] }))
 
 export const DATES: string[] = seed.dates
 /** Dates du scénario de démo : le 18 juin la prévision ne tranche pas, le 20 juin on lance. */

@@ -45,6 +45,7 @@ export function Forecast({ cutoff, day, sector: sectorId, answers, approved, onD
           {SECTORS.map((s) => (
             <button key={s.id} type="button" role="tab" aria-selected={s.id === sectorId} className={s.id === sectorId ? 'tab is-on' : 'tab'} onClick={() => onSector(s.id)}>
               <span>
+                <i className="sdot" style={{ background: s.color }} aria-hidden="true" />
                 <b>{s.name}</b>
                 <small>
                   {s.plots.length} parc., {fr(s.area)} ha

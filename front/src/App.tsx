@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Asks } from './components/Asks'
 import { ChatDrawer } from './components/ChatDrawer'
 import { DecisionCard } from './components/Decision'
@@ -7,10 +7,10 @@ import { Forecast } from './components/Forecast'
 import { Outbox, planText } from './components/Outbox'
 import { Parcels } from './components/Parcels'
 import { UiIcon } from './components/Sprite'
-import { DATES, DEMO_DATES, FARM, HORIZON, SECTORS, dayMonth, longDay, yearOf } from './data/farm'
-import { baseDecision, type Answers } from './lib/forecast'
+import { DATES, DEMO_DATES, FARM, HORIZON, PLOTS, SECTORS, dayMonth, longDay, yearOf } from './data/farm'
+import { baseDecision, decide, fr, pct, totalArea, type Answers } from './lib/forecast'
 import { useReducedMotion, useTicker } from './lib/hooks'
-import type { ChatTopic } from './lib/librechat'
+import { isReachable, suggestions, type ChatTopic } from './lib/librechat'
 import { mapView, type MapView, type Status } from './lib/view'
 
 function story(view: MapView) {
@@ -62,6 +62,32 @@ export default function App() {
   }
 
   const title = `${day === 0 ? 'Demain' : 'Prévision'}, ${longDay(cutoff, day + 1)}`
+  const decision = decide(cutoff, answers)
+  const dateIndex = DATES.indexOf(cutoff)
+  const stepDate = (by: number) => setCutoff(DATES[Math.max(0, Math.min(DATES.length - 1, dateIndex + by))])
+
+  // Thème : sombre par défaut, clair si l'utilisateur l'a choisi.
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    const saved = localStorage.getItem('theme')
+    return saved === 'light' ? 'light' : 'dark'
+  })
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+  }, [theme])
+  const toggleTheme = () =>
+    setTheme((t) => {
+      const next = t === 'dark' ? 'light' : 'dark'
+      localStorage.setItem('theme', next)
+      return next
+    })
+
+  // LibreChat répond-il ? Vérifié au chargement, puis à la demande.
+  const [link, setLink] = useState<'checking' | 'up' | 'down'>('checking')
+  const checkLink = useCallback(() => {
+    setLink('checking')
+    isReachable().then((ok) => setLink(ok ? 'up' : 'down'))
+  }, [])
+  useEffect(checkLink, [checkLink])
 
   return (
     <div className={chat.open ? 'shell chat-open' : 'shell'}>
@@ -71,19 +97,25 @@ export default function App() {
             <span className="wordmark">Farmanach</span>
             <span className="farm-text">
               <b>{FARM.name}</b>
-              <span>{FARM.place}</span>
+              <span>
+                {FARM.place}, {PLOTS.length} parcelles, {fr(totalArea())} ha
+              </span>
             </span>
           </div>
+
+          <a className={`top-status is-${decision.action}`} href="#decision" title="Aller à la décision">
+            <i aria-hidden="true" />
+            <span>{decision.action === 'ask' ? 'Relevé attendu' : decision.action === 'start' ? 'Tour à lancer' : 'On attend'}</span>
+            <b className="mono">{pct(decision.probability)}</b>
+          </a>
+
           <div className="top-right">
-            <div className="replay">
-              <span>Journée rejouée</span>
-              {DEMO_DATES.map((c) => (
-                <button key={c} type="button" className={c === cutoff ? 'is-on' : ''} aria-pressed={c === cutoff} onClick={() => setCutoff(c)}>
-                  {dayMonth(c)}
-                </button>
-              ))}
+            <div className="replay" role="group" aria-label="Journée rejouée">
+              <button type="button" className="replay-step" onClick={() => stepDate(-1)} disabled={dateIndex === 0} aria-label="Date précédente">
+                <UiIcon name="left" size={14} />
+              </button>
               <label className="sr-only" htmlFor="cutoff">
-                Autre date
+                Journée rejouée
               </label>
               <select id="cutoff" value={cutoff} onChange={(e) => setCutoff(e.target.value)}>
                 {DATES.map((c) => (
@@ -92,22 +124,43 @@ export default function App() {
                   </option>
                 ))}
               </select>
+              <button type="button" className="replay-step" onClick={() => stepDate(1)} disabled={dateIndex === DATES.length - 1} aria-label="Date suivante">
+                <UiIcon name="right" size={14} />
+              </button>
+              <span className="replay-demo">
+                {DEMO_DATES.map((c) => (
+                  <button key={c} type="button" className={c === cutoff ? 'is-on' : ''} aria-pressed={c === cutoff} onClick={() => setCutoff(c)}>
+                    {dayMonth(c)}
+                  </button>
+                ))}
+              </span>
             </div>
             <button
               type="button"
-              className="btn btn-go btn-chat"
-              onClick={() => (chat.open ? closeChat() : chat.nonce === 0 ? openChat(null) : setChat((c) => ({ ...c, open: true })))}
-              aria-expanded={chat.open}
+              className="theme-btn"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Passer en version claire' : 'Passer en version sombre'}
+              title={theme === 'dark' ? 'Version claire' : 'Version sombre'}
             >
+              <UiIcon name={theme === 'dark' ? 'sun' : 'moon'} size={15} />
+            </button>
+            <button
+              type="button"
+              className="btn btn-chat"
+              onClick={() => (chat.open ? closeChat() : setChat((c) => ({ ...c, open: true })))}
+              aria-expanded={chat.open}
+              title={link === 'up' ? 'Agent connecté' : link === 'down' ? 'LibreChat ne répond pas' : 'Connexion à LibreChat…'}
+            >
+              <i className={`dot dot-${link}`} aria-hidden="true" />
+              <span>Agent</span>
               <UiIcon name="chat" size={15} />
-              <span>Discuter avec l’agent</span>
             </button>
           </div>
         </div>
       </header>
 
       <main className="page">
-        <div className="hero">
+        <div className="hero" id="decision">
           <DecisionCard cutoff={cutoff} answers={answers} />
 
           <section className="map-block" aria-labelledby="map-title">
@@ -146,7 +199,17 @@ export default function App() {
         </p>
       </main>
 
-      <ChatDrawer open={chat.open} topic={chat.topic} nonce={chat.nonce} onClose={closeChat} onNew={() => openChat(null)} />
+      <ChatDrawer
+        open={chat.open}
+        topic={chat.topic}
+        nonce={chat.nonce}
+        link={link}
+        suggestions={suggestions(cutoff, answers)}
+        onAsk={openChat}
+        onRetry={checkLink}
+        onClose={closeChat}
+        onNew={() => openChat(null)}
+      />
     </div>
   )
 }

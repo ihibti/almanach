@@ -17,7 +17,7 @@ export interface Plan {
   title: string
   lines: string[]
   /** Passages de l'enrouleur, secteur par secteur. */
-  rounds: { sector: string; when: string; detail: string }[]
+  rounds: { sector: string; color: string; when: string; detail: string }[]
 }
 
 /** Le plan proposé, en mots, tel qu'il partira une fois validé. */
@@ -42,6 +42,7 @@ export function planText(cutoff: string, answers: Answers): Plan | null {
     return {
       a,
       sector: s.name,
+      color: s.color,
       when: a === b ? dayMonth(cutoff, a) : `${dayMonth(cutoff, a).split(' ')[0]} au ${dayMonth(cutoff, b)}`,
       detail: `${s.plots.length} parcelle${s.plots.length > 1 ? 's' : ''}, ${fr(s.area, 1)} ha`,
     }
@@ -76,7 +77,10 @@ export function Outbox({ cutoff, answers, status, onStatus, onChat }: Props) {
                 <div key={r.sector}>
                   <dt>{r.when}</dt>
                   <dd>
-                    <b>{r.sector}</b>
+                    <b className="sname">
+                      <i className="sdot" style={{ background: r.color }} aria-hidden="true" />
+                      {r.sector}
+                    </b>
                     <span>{r.detail}</span>
                   </dd>
                 </div>

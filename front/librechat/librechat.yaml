@@ -1,0 +1,23 @@
+# LibreChat config for Farmanach: one Mistral endpoint.
+# Copy next to LibreChat's docker-compose.yml (or mount it as /app/librechat.yaml).
+# The key is read from LibreChat's own .env (MISTRAL_API_KEY), never written here.
+version: 1.2.1
+cache: true
+
+interface:
+  # The page opens chats with ?prompt=...&submit=true: keep automatic sending on.
+  autoSubmitFromUrl: true
+
+endpoints:
+  custom:
+    - name: "Mistral"
+      apiKey: "${MISTRAL_API_KEY}"
+      baseURL: "https://api.mistral.ai/v1"
+      models:
+        default: ["mistral-large-4-0", "mistral-medium-latest"]
+        fetch: true
+      titleConvo: true
+      titleModel: "mistral-medium-latest"
+      modelDisplayLabel: "Mistral"
+      # Mistral's API rejects these OpenAI parameters.
+      dropParams: ["stop", "user", "frequency_penalty", "presence_penalty"]

@@ -18,7 +18,7 @@ export function DecisionCard({ cutoff, answers }: { cutoff: string; answers: Ans
         Premier tour d’eau du maïs, {PLOTS.length} parcelles, {area.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} ha
         {d.action === 'start' && <span className="tag tag-green">À lancer</span>}
         {d.action === 'wait' && <span className="tag tag-gray">On attend</span>}
-        {d.action === 'ask' && <span className="tag tag-yellow">Relevé attendu</span>}
+        {d.action === 'ask' && <span className="tag tag-blue">Relevé attendu</span>}
       </p>
       <h1 id="dec-title">
         {d.action === 'start' && (
@@ -62,7 +62,7 @@ export function DecisionCard({ cutoff, answers }: { cutoff: string; answers: Ans
         <p className="risk-note">
           {settled
             ? 'Avec le relevé, la décision se prend directement au seuil de 16 %.'
-            : `Dans la zone jaune, de ${pct(lo)} à ${pct(hi)}, l’agent demande une mesure avant de trancher.`}
+            : `Dans la zone bleue, de ${pct(lo)} à ${pct(hi)}, l’agent demande une mesure avant de trancher.`}
         </p>
       </div>
 

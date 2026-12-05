@@ -93,7 +93,10 @@ function AskForm({
   const meta = (
     <p className="ask-meta">
       <span className={needed ? 'tag tag-ink' : 'tag tag-gray'}>{needed ? 'Nécessaire' : 'Facultatif'}</span>
-      <span>{ask.sector.name}</span>
+      <span className="sname">
+        <i className="sdot" style={{ background: ask.sector.color }} aria-hidden="true" />
+        {ask.sector.name}
+      </span>
     </p>
   )
   const form = (

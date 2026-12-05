@@ -29,7 +29,7 @@ python3 front/scripts/export_seed.py
 - **Parcelles:** the 20 plots in the reel's order, with area, soil water today, expected crossing date, risk before the reel arrives and watering day.
 - **Plan à valider:** the round by sector and day, approve or reject.
 - **Prévisions sur 14 jours:** per sector, the 10–90 % range, the chance of being below the trigger, the reel's passes, and a toggle for what really happened.
-- **LibreChat:** "Discuter avec l'agent" opens LibreChat in a side panel with the on-screen data as the prompt. Set `VITE_LIBRECHAT_URL` in `front/.env` (see `.env.example`); LibreChat must allow framing (`CSP_FRAME_ANCESTORS`, see <https://www.librechat.ai/docs/configuration/security_headers>).
+- **LibreChat:** the "Agent" button opens LibreChat in a side panel with the on-screen data as the prompt. `front/librechat/librechat.yaml` declares the Mistral endpoint and `front/librechat/env.additions` lists the lines LibreChat's own `.env` needs (the key, and permission to be framed by this page). In `front/.env`, set `VITE_LIBRECHAT_URL`, `VITE_LIBRECHAT_ENDPOINT=Mistral` and `VITE_LIBRECHAT_MODEL` (see `.env.example`). The page has a dark theme (default) and a light one; the toggle is in the header.
 
 ## Where to wire the agents
 
