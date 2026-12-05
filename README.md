@@ -17,11 +17,11 @@ Built on 2026-12-05 at "Ahead of Time", the Mistral and ClickHouse hackathon in 
 
 Everything in this repository was written during the event. What runs today:
 
-- **Data:** the SIM2 soil water grid of Météo-France (9,892 cells, daily) in ClickHouse, with soil constants per cell and archived ECMWF rain forecasts for the demo farm.
-- **Forecast:** Timestral forecasts the soil wetness index 14 days ahead for every cell; a season of forecasts is scored in ClickHouse against persistence (`docs_and_plans/guides/backtest-results.md`).
+- **Data:** the SIM2 soil water grid of Météo-France in ClickHouse: 9,892 cells, daily, **1970 to yesterday, 57 years and 205.7 million rows**, loaded server-side from Météo-France in under 3 minutes. Soil constants per cell, the 10 most similar past years per cell and date (`analog_years`), and archived ECMWF rain forecasts by lead time for 201 cells. Example: `sql/031_years_crossing_since_1970.sql` reads the demo farm's 57 years in 0.03 s (21 % of years crossed the trigger within 14 days of 18 June).
+- **Forecast:** Timestral forecasts the soil wetness index 14 days ahead for every cell: **13.0 million stored forecasts**. Three seasons are scored against persistence over all of France, each in 5 to 6 seconds of SQL: 2024, 2025 and held-out 2026 (`docs_and_plans/guides/backtest-results.md`). Any other window runs with one command (see "Holdout at judging time").
 - **Decision:** a cost-loss rule over the reel's round gives start, wait or ask; agents on Mistral (Large 4 for the final call) check it, ask the grower for a probe reading when a reading would change the action, and draft the work order (`docs_and_plans/guides/agent-desk.md`).
 - **Trace:** every agent run is a Langfuse trace with scores; every forecast, decision, ask and work order is a row in ClickHouse.
-- **Page:** a React page for the grower under `front/`.
+- **Page:** a React page for the grower under `front/`, with a national map of the cells at risk within 7 days.
 
 ## Run it
 
