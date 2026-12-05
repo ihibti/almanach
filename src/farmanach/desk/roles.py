@@ -61,7 +61,7 @@ ROLES: dict[str, dict] = {
         "schema": Finding,
         "prompt": "You are the agronomist. Weigh the chance of crossing the trigger against the cost-loss ratio, the rain forecast when there is one, "
         "and what past similar years did when listed. Recommend start or wait. Every reason must rest on a runbook entry: list the runbook keys you used "
-        'in "cited_keys", copied exactly from the keys of the "runbook" object. '
+        'in "cited_keys", copied exactly from the keys of the "runbook" object. The numbers under "rule" (such as farm_chance or rule_action) are computed inputs, not runbook entries: never list them. '
         'Keys: "recommendation" ("start" or "wait"), "reasons" (list of short strings), "cited_keys" (list of runbook keys).',
     },
     "planner": {

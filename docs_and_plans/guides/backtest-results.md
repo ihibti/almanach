@@ -1,6 +1,6 @@
 # Backtest results
 
-Produced by `farmanach backtest` and scored in ClickHouse by `sql/040_backtest.sql` (per lead) and `sql/041_backtest_by_region.sql` (per region). The same statements run on the shared ClickHouse service, where the forecasts and scores are stored.
+Produced by `farmanach backtest` and scored in ClickHouse by `sql/040_backtest.sql` (per lead) and `sql/041_backtest_by_region.sql` (per region). The same statements run on the shared ClickHouse service, where the forecasts and scores are stored: 8.6 million forecast rows for the two seasons, each season scored in 5 to 6 seconds.
 
 ## How to read the tables
 
@@ -48,4 +48,69 @@ Produced by `farmanach backtest` and scored in ClickHouse by `sql/040_backtest.s
 
 ## Season 2026 (held out)
 
-Not swept when this file was written. It is run once and added here.
+Swept and scored once, after the method was fixed on 2025. 4,293,128 stored forecast rows; 306,652 forecasts per lead.
+
+| Lead (days) | Error, Timestral | Error, persistence | Coverage q10 to q90 | Onset cases | Onsets | Brier skill | Value, Timestral | Value, persistence |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 0.009 | 0.014 | 0.87 | 159,619 | 5,907 | 0.65 | 0.81 | 0.00 |
+| 3 | 0.026 | 0.034 | 0.83 | 159,619 | 15,686 | 0.52 | 0.77 | 0.00 |
+| 7 | 0.050 | 0.064 | 0.82 | 159,619 | 32,818 | 0.32 | 0.56 | -0.36 |
+| 14 | 0.078 | 0.110 | 0.80 | 159,619 | 62,568 | 0.21 | 0.15 | -2.38 |
+
+### By region, 7 days ahead
+
+| Region | Forecasts | Error, Timestral | Error, persistence | Coverage |
+|---|---:|---:|---:|---:|
+| Auvergne-Rhône-Alpes | 34,286 | 0.064 | 0.080 | 0.80 |
+| outside the region outlines | 40,610 | 0.059 | 0.069 | 0.79 |
+| Bretagne | 13,268 | 0.056 | 0.066 | 0.78 |
+| Île-de-France | 5,797 | 0.055 | 0.064 | 0.76 |
+| Normandie | 14,539 | 0.053 | 0.059 | 0.77 |
+| Hauts-de-France | 15,686 | 0.052 | 0.057 | 0.73 |
+| Pays de la Loire | 15,934 | 0.051 | 0.065 | 0.82 |
+| Bourgogne-Franche-Comté | 23,188 | 0.050 | 0.062 | 0.83 |
+| Nouvelle-Aquitaine | 41,168 | 0.046 | 0.061 | 0.84 |
+| Grand Est | 27,931 | 0.046 | 0.053 | 0.82 |
+| Centre-Val de Loire | 19,096 | 0.046 | 0.060 | 0.81 |
+| Occitanie | 35,495 | 0.043 | 0.062 | 0.85 |
+| Provence-Alpes-Côte d'Azur | 15,345 | 0.035 | 0.060 | 0.90 |
+| Corse | 4,309 | 0.027 | 0.054 | 0.90 |
+
+- The error still beats persistence at every lead and in every region.
+- The decision is worth less than in 2025: 0.56 of perfect foresight at 7 days against 0.78, and 0.15 at 14 days against 0.49. Two weeks ahead, the forecast alone is a weak basis for starting.
+- The range holds: coverage 0.80 to 0.87 by lead. It is too narrow in Hauts-de-France (0.73).
+
+## Decisions on the demo farm, season 2025
+
+The 38 replay dates of the demo farm (20 real maize parcels near Mont-de-Marsan, 28M forecasts), every second day from 1 May to 14 July 2025. Produced by `python -m farmanach.desk.experiment`; one row per date in `experiments/agents-2025/results.jsonl`, each with its Langfuse trace id.
+
+"Right" and "wrong" compare a start or wait with the action that the realized soil water justifies (hindsight). An ask is counted apart.
+
+| Method | Dates | Decided right | Decided wrong | Asks | Asks where the rule alone was wrong |
+|---|---:|---:|---:|---:|---:|
+| Table with the undecided band | 38 | 31 | 0 | 7 | 1 |
+| Cost-loss rule, never asks | 38 | 37 | 1 | 0 | 0 |
+| Agents | 38 | 32 | 0 | 6 | 1 |
+
+Dates where a method asked:
+
+| Date | Table | Cost-loss rule | Agents | Hindsight |
+|---|---|---|---|---|
+| 2025-05-29 | ask | wait | wait | wait |
+| 2025-05-31 | ask | wait | ask | wait |
+| 2025-06-10 | ask | wait | ask | wait |
+| 2025-06-12 | ask | wait | ask | wait |
+| 2025-06-14 | ask | wait | ask | wait |
+| 2025-06-16 | ask | wait | ask | start |
+| 2025-06-18 | ask | start | ask | start |
+
+- **What the agents changed:** one ask fewer than the table (6 against 7). On 2025-05-29 the three what-if forecasts gave the same action at every reading, so the desk decided instead of asking. No decision went against the cost-loss rule (0 of 38).
+- **What they did not change:** inside the undecided band a probe reading within ±0.05 could change the action on almost every date, so the agents ask nearly as often as the table.
+- **The one date the rule alone gets wrong** is 16 June (it waits; hindsight says start). The table and the agents both ask on that date.
+- **Sample:** one farm, one season, 38 dates. This shows the desk is consistent with the rule and never wrong on a decided date; it is too small to show that it is better.
+
+### Cost and reliability of the 38 runs
+
+- 242 model calls, 227,552 tokens in and 94,495 out; median run 21 seconds, most of it the Mistral Large 4 call.
+- 14 replies were rejected by the checks and accepted on the one retry: each time the agronomist had cited a computed input (`farm_chance`, `rule_action`) as if it were a runbook entry. No run ended in a review ask.
+- Langfuse shows the tokens of every call but no cost: the project has no price for these two models.
