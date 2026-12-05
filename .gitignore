@@ -1,0 +1,12 @@
+models/
+vendor/
+data/
+.env
+.env.*
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.csv.gz
+*.parquet
+.DS_Store
