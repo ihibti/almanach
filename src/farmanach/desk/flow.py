@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pydantic import BaseModel, ValidationError
 
 from farmanach.desk.llm import LLM
+from farmanach.desk.prices import cost_usd
 from farmanach.desk.roles import ROLES, system_prompt
 from farmanach.desk.trace import Tracer
 
@@ -29,6 +30,7 @@ class Step:
     tokens_out: int
     latency_ms: int
     accepted: bool
+    cost_usd: float | None = None
 
 
 @dataclass(frozen=True)
@@ -43,6 +45,11 @@ class Outcome:
     steps: list[Step] = field(default_factory=list)
     reading_check: dict | None = None
     draft: dict | None = None
+
+    @property
+    def cost_usd(self) -> float | None:
+        costs = [step.cost_usd for step in self.steps]
+        return None if not costs or any(cost is None for cost in costs) else sum(costs)
 
     @property
     def differs_from_rule(self) -> bool:
@@ -73,11 +80,12 @@ def call(
     check: Callable[[BaseModel], str | None] | None = None,
 ) -> BaseModel:
     model = models[ROLES[agent]["tier"]]
-    messages = [{"role": "system", "content": system_prompt(agent)}, {"role": "user", "content": json.dumps(payload, default=str)}]
+    messages = [{"role": "system", "content": system_prompt(agent)}, {"role": "user", "content": json.dumps(payload, default=str, ensure_ascii=False)}]
     problem = ""
     for _ in (1, 2):
         with tracer.step(agent, "generation", input=messages, model=model) as handle:
             reply = llm.complete(model, messages)
+            cost = cost_usd(model, reply.tokens_in, reply.tokens_out)
             try:
                 parsed = parse(agent, reply.text)
                 problem = (check(parsed) if check else None) or ""
@@ -85,11 +93,11 @@ def call(
                 parsed, problem = None, str(error)
             if not problem:
                 output = parsed.model_dump()
-                handle.done(output=output, tokens_in=reply.tokens_in, tokens_out=reply.tokens_out)
-                steps.append(Step(agent, model, output, reply.tokens_in, reply.tokens_out, reply.latency_ms, True))
+                handle.done(output=output, tokens_in=reply.tokens_in, tokens_out=reply.tokens_out, cost_usd=cost)
+                steps.append(Step(agent, model, output, reply.tokens_in, reply.tokens_out, reply.latency_ms, True, cost))
                 return parsed
-            handle.done(output=reply.text, tokens_in=reply.tokens_in, tokens_out=reply.tokens_out, error=problem)
-            steps.append(Step(agent, model, {"rejected": reply.text[:2000], "problem": problem}, reply.tokens_in, reply.tokens_out, reply.latency_ms, False))
+            handle.done(output=reply.text, tokens_in=reply.tokens_in, tokens_out=reply.tokens_out, error=problem, cost_usd=cost)
+            steps.append(Step(agent, model, {"rejected": reply.text[:2000], "problem": problem}, reply.tokens_in, reply.tokens_out, reply.latency_ms, False, cost))
         messages = [*messages, {"role": "assistant", "content": reply.text}, {"role": "user", "content": f"Your reply was rejected: {problem}. Reply again with one corrected JSON object."}]
     raise Escalation(agent, problem)
 
@@ -112,7 +120,11 @@ def deliberate(
     rule, round_plan, runbook = facts["rule"], facts["round"], facts["runbook"]
     runbook_keys = set(runbook)
     reading = facts.get("reading")
+    language = facts.get("language", "en")
     cited: list[str] = []
+
+    def call_agent(agent: str, payload: Mapping, *rest, **named) -> BaseModel:
+        return call(agent, {"language": language, **payload}, *rest, **named)
     reading_check: dict | None = None
 
     def result(action: str, hinge_factor: str, reason: str, ask_kind: str = "", draft: dict | None = None) -> Outcome:
@@ -124,17 +136,17 @@ def deliberate(
         return f"cited_keys contains keys absent from the runbook: {unknown}; the runbook keys are {sorted(runbook_keys)}" if unknown else None
 
     try:
-        note = call(
+        note = call_agent(
             "forecaster",
             {"cutoff": facts["cutoff"], "trigger_swi": rule["trigger_swi"], "soil_now": facts["soil_now"], "forecast": facts["forecast"], "backtest": facts["backtest"], "reading": reading},
             llm, models, tracer, steps,
         )
-        finding = call(
+        finding = call_agent(
             "agronomist",
             {"cutoff": facts["cutoff"], "rule": rule, "forecaster": note.model_dump(), "soil_now": facts["soil_now"], "rain_forecast": facts.get("rain_forecast"), "similar_years": facts.get("analogs"), "reading": reading, "runbook": runbook},
             llm, models, tracer, steps, grounded,
         )
-        round_note = call(
+        round_note = call_agent(
             "planner",
             {"round": round_plan},
             llm, models, tracer, steps,
@@ -146,21 +158,21 @@ def deliberate(
         notes = {"forecaster": note.model_dump(), "agronomist": finding.model_dump(), "planner": round_note.model_dump()}
         verdict = None
         if mode == "agents":
-            verdict = call(
+            verdict = call_agent(
                 "critic",
                 {**notes, "rule": rule, "reading_check": reading_check, "reading_given": reading, "ask_allowed": ask_allowed},
                 llm, models, tracer, steps,
                 lambda parsed: None if parsed.verdict == "proceed" or ask_allowed else "ask_allowed is false here, so the verdict must be \"proceed\"",
             )
         allowed = ["start", "wait", *(["ask"] if ask_allowed else [])]
-        decision = call(
+        decision = call_agent(
             "orchestrator.decide",
             {**notes, "critic": verdict.model_dump() if verdict else None, "reading_check": reading_check, "rule_action": rule["rule_action"], "farm_chance": rule["farm_chance"], "cost_loss_ratio": rule["cost_loss_ratio"], "allowed_actions": allowed, "reading_given": reading},
             llm, models, tracer, steps,
             lambda parsed: None if parsed.action in allowed else f"action must be one of {allowed}",
         )
         action, hinge_factor, reason = decision.action, decision.hinge_factor, decision.reason
-        draft = call(
+        draft = call_agent(
             "drafter",
             {"action": action, "reason": reason, "hinge_factor": hinge_factor, "round": round_plan, "review_on": facts["review_on"], "plot_to_probe": round_plan["hinge_plot_id"] if action == "ask" else None, "reading_check": reading_check if action == "ask" else None},
             llm, models, tracer, steps,

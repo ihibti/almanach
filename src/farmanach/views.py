@@ -58,6 +58,6 @@ def decided_outbox_row(row: Mapping, status: str, decided_by: str, now: datetime
 
 
 def result_fields(result: object) -> dict:
-    names = ("run_id", "trace_id", "action", "start_date", "ask_id", "outbox_id", "trace_url", "reason", "hinge_factor", "title", "message", "rule_action", "table_action")
+    names = ("run_id", "trace_id", "action", "start_date", "ask_id", "outbox_id", "trace_url", "reason", "hinge_factor", "title", "message", "rule_action", "table_action", "farm_chance", "cost_loss_ratio", "cost_usd", "seconds")
     source = result if isinstance(result, Mapping) else {name: getattr(result, name, None) for name in names}
     return {name: (iso(source[name]) if isinstance(source.get(name), date) else source.get(name)) for name in names}

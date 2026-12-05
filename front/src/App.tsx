@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Asks } from './components/Asks'
 import { ChatDrawer } from './components/ChatDrawer'
 import { DecisionCard } from './components/Decision'
+import { DeskRun } from './components/DeskRun'
 import { FarmMap } from './components/FarmMap'
 import { Forecast } from './components/Forecast'
 import { Outbox, planText } from './components/Outbox'
@@ -184,6 +185,8 @@ export default function App() {
           <Asks cutoff={cutoff} answers={answers} onAnswer={(v) => setAnswers(v === undefined ? {} : { probe: v })} onShow={showSector} onChat={openChat} />
           <Outbox cutoff={cutoff} answers={answers} status={status} onStatus={(id, s) => setStatus((x) => ({ ...x, [id]: s }))} onChat={openChat} />
         </div>
+
+        <DeskRun cutoff={cutoff} />
 
         <Parcels cutoff={cutoff} answers={answers} approved={approved} selected={sector} onSector={setSector} />
 

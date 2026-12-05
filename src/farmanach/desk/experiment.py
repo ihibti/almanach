@@ -56,7 +56,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         started = time.time()
         try:
             result = run_farm(args.farm, cutoff, mode=args.mode, record_actions=False)
-            row = {"cutoff": cutoff.isoformat(), "action": result.action, "rule_action": result.rule_action, "table_action": result.table_action, "hindsight": hindsight_action(args.farm, cutoff), "run_id": result.run_id, "trace_id": result.trace_id, "seconds": round(time.time() - started, 1)}
+            row = {"cutoff": cutoff.isoformat(), "action": result.action, "rule_action": result.rule_action, "table_action": result.table_action, "hindsight": hindsight_action(args.farm, cutoff), "run_id": result.run_id, "trace_id": result.trace_id, "cost_usd": result.cost_usd, "seconds": round(time.time() - started, 1)}
         except Exception as error:
             row = {"cutoff": cutoff.isoformat(), "error": f"{type(error).__name__}: {error}"[:300], "seconds": round(time.time() - started, 1)}
         with out.open("a") as handle:

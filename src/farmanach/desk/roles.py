@@ -44,7 +44,8 @@ class Draft(BaseModel):
 COMMON = (
     "You work on an irrigation advisory desk for a maize grower in France. The one decision: start the first irrigation round now, wait and review in a few days, "
     "or ask the grower to read a soil probe. SWI is the soil wetness index: 0 at wilting point, 1 at field capacity. "
-    "Use only the numbers in the user message; never invent a number, a date or a source. Reply with one JSON object and nothing else."
+    "Use only the numbers in the user message; never invent a number, a date or a source. Reply with one JSON object and nothing else. "
+    'Write every free-text value in the language named by "language" in the user message (en: English, fr: French); keep the JSON keys, plot names, runbook keys and fixed values such as "start", "wait", "ask" and "proceed" exactly as given.'
 )
 
 ROLES: dict[str, dict] = {

@@ -9,7 +9,7 @@ from farmanach.config import settings
 
 
 class Handle(Protocol):
-    def done(self, output: Any = None, tokens_in: int | None = None, tokens_out: int | None = None, error: str | None = None) -> None: ...
+    def done(self, output: Any = None, tokens_in: int | None = None, tokens_out: int | None = None, error: str | None = None, cost_usd: float | None = None) -> None: ...
 
 
 class Tracer(Protocol):
@@ -21,7 +21,7 @@ class Tracer(Protocol):
 
 
 class NullHandle:
-    def done(self, output: Any = None, tokens_in: int | None = None, tokens_out: int | None = None, error: str | None = None) -> None:
+    def done(self, output: Any = None, tokens_in: int | None = None, tokens_out: int | None = None, error: str | None = None, cost_usd: float | None = None) -> None:
         return None
 
 
@@ -52,8 +52,10 @@ class LangfuseHandle:
     def __init__(self, observation: Any) -> None:
         self.observation = observation
 
-    def done(self, output: Any = None, tokens_in: int | None = None, tokens_out: int | None = None, error: str | None = None) -> None:
+    def done(self, output: Any = None, tokens_in: int | None = None, tokens_out: int | None = None, error: str | None = None, cost_usd: float | None = None) -> None:
         fields: dict[str, Any] = {"output": output}
+        if cost_usd is not None:
+            fields["cost_details"] = {"total": float(cost_usd)}
         if tokens_in is not None or tokens_out is not None:
             fields["usage_details"] = {"input": int(tokens_in or 0), "output": int(tokens_out or 0)}
         if error:

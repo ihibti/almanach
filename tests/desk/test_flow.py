@@ -27,10 +27,12 @@ class FakeLLM:
         for agent, replies in overrides.items():
             self.replies[agent.replace("__", ".")] = [reply if isinstance(reply, str) else json.dumps(reply) for reply in replies]
         self.calls = []
+        self.payloads = {}
 
     def complete(self, model, messages):
         agent = agent_of(messages[0]["content"])
         self.calls.append((agent, model))
+        self.payloads[agent] = json.loads(messages[1]["content"])
         replies = self.replies[agent]
         return Reply(replies.pop(0) if len(replies) > 1 else replies[0], 100, 20, 5)
 
@@ -191,3 +193,20 @@ def test_outbox_row_carries_the_rule_and_table_actions():
     payload = json.loads(row["payload"])
     assert (row["status"], row["kind"], row["trace_id"]) == ("pending", "work_order", "trace1")
     assert (payload["action"], payload["rule_action"], payload["table_action"], payload["differs_from_rule"], payload["start_date"]) == ("start", "start", "start", False, "2025-06-19")
+
+
+def test_run_cost_is_the_sum_of_priced_calls_and_unknown_when_a_price_is_missing():
+    priced = deliberate(facts(), FakeLLM(), {"orchestrator": "mistral-large-4-0", "subagent": "mistral-small-latest"}, NullTracer(), "agents", check(False)[0])
+    assert priced.cost_usd == pytest.approx(5 * (100 * 0.15 + 20 * 0.60) / 1e6 + (100 * 0.70 + 20 * 2.10) / 1e6)
+    assert output_rows(priced.steps, "run1", "trace1", NOW)[4]["cost_usd"] == pytest.approx(0.000112)
+    unpriced = deliberate(facts(), FakeLLM(), MODELS, NullTracer(), "agents", check(False)[0])
+    assert unpriced.cost_usd is None
+
+
+def test_every_agent_is_told_the_language_of_the_page():
+    llm = FakeLLM()
+    deliberate({**facts(), "language": "fr"}, llm, MODELS, NullTracer(), "agents", check(False)[0])
+    assert {payload["language"] for payload in llm.payloads.values()} == {"fr"} and len(llm.payloads) == 6
+    default = FakeLLM()
+    deliberate(facts(), default, MODELS, NullTracer(), "agents", check(False)[0])
+    assert default.payloads["drafter"]["language"] == "en"

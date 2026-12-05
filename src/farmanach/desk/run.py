@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 import tomllib
 import uuid
 from dataclasses import asdict, dataclass
@@ -47,6 +48,10 @@ class RunResult:
     message: str = ""
     rule_action: str = ""
     table_action: str = ""
+    farm_chance: float | None = None
+    cost_loss_ratio: float | None = None
+    cost_usd: float | None = None
+    seconds: float | None = None
 
 
 def now_utc() -> datetime:
@@ -161,15 +166,18 @@ def run_farm(
     model_size: str = "28M",
     reading: Reading | None = None,
     record_actions: bool = True,
+    language: str = "en",
 ) -> RunResult:
     s = settings()
     runbook = load_runbook()
     llm = llm or MistralLLM()
     tracer = tracer or LangfuseTracer(session_id=f"{farm_id}:{cutoff.isoformat()}", tags=(mode, "answer" if reading else "first-run"))
     run_id = f"{mode}-{cutoff.isoformat()}-{uuid.uuid4().hex[:8]}"
+    started = time.monotonic()
     models = {"orchestrator": s.orchestrator_model, "subagent": s.subagent_model}
     with tracer.step("farmanach.run", "agent", input={"farm_id": farm_id, "cutoff": cutoff.isoformat(), "mode": mode, "run_id": run_id, "reading": asdict(reading) if reading else None}) as root:
         facts, rule, plots, reel, forecast_runs = gather(farm_id, cutoff, model_size, reading, tracer)
+        facts["language"] = language
 
         def what_if() -> dict:
             with tracer.step("timestral.reading_check", "tool", input={"cells": sorted({int(plot["cell_id"]) for plot in plots}), "shift_swi": runbook.reading_range_swi, "forecasts": 3}) as handle:
@@ -206,6 +214,8 @@ def run_farm(
     tracer.score("rule_agreement", 0.0 if outcome.differs_from_rule else 1.0, f"cost-loss rule: {outcome.rule_action}")
     tracer.score("asked", 1.0 if outcome.action == "ask" else 0.0)
     tracer.score("grounding", outcome.grounding, "share of cited runbook keys that exist")
+    if outcome.cost_usd is not None:
+        tracer.score("cost_usd", outcome.cost_usd, "model calls of this run at list prices")
     try:
         hindsight = hindsight_action(farm_id, cutoff)
         tracer.score("hindsight_match", 1.0 if outcome.action == hindsight else 0.0, f"with what happened next: {hindsight}")
@@ -216,10 +226,11 @@ def run_farm(
     return RunResult(
         run_id, trace_id, outcome.action, date.fromisoformat(plan["start_date_if_started"]) if outcome.action == "start" else None, ask_id, outbox_id,
         tracer.url(), outcome.reason, outcome.hinge_factor, draft.get("title", ""), draft.get("message", ""), outcome.rule_action, outcome.table_action,
+        facts["rule"]["farm_chance"], facts["rule"]["cost_loss_ratio"], None if outcome.cost_usd is None else round(outcome.cost_usd, 5), round(time.monotonic() - started, 1),
     )
 
 
-def answer_ask(ask_id: str, value: float, llm: LLM | None = None, tracer: Tracer | None = None) -> RunResult:
+def answer_ask(ask_id: str, value: float, llm: LLM | None = None, tracer: Tracer | None = None, language: str = "en") -> RunResult:
     database = settings().clickhouse_database
     asks = latest_rows("asks", "ask_id", "ask_id = %(ask)s", {"ask": ask_id})
     if not asks:
@@ -239,7 +250,7 @@ def answer_ask(ask_id: str, value: float, llm: LLM | None = None, tracer: Tracer
     tracer = tracer or LangfuseTracer(session_id=f"{farm_id}:{cutoff.isoformat()}", tags=(mode, "answer"))
     forecast_run = forecast_cutoff(cutoff, model_size=model_size, cell_ids=sorted({int(plot["cell_id"]) for plot in plots}), overrides={cell_id: swi}, anchored_by=ask_id)
     insert_rows("asks", [answered_ask_row(ask, value, now_utc())])
-    return run_farm(farm_id, cutoff, mode=mode, llm=llm, tracer=tracer, model_size=model_size, reading=Reading(ask_id, cell_id, value, swi, forecast_run))
+    return run_farm(farm_id, cutoff, mode=mode, llm=llm, tracer=tracer, model_size=model_size, reading=Reading(ask_id, cell_id, value, swi, forecast_run), language=language)
 
 
 def clear_inbox(farm_id: str) -> tuple[int, int]:

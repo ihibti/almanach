@@ -60,7 +60,7 @@ def output_rows(steps: Sequence[Step], run_id: str, trace_id: str, now: datetime
             "model": step.model,
             "tokens_in": step.tokens_in,
             "tokens_out": step.tokens_out,
-            "cost_usd": 0.0,
+            "cost_usd": round(step.cost_usd or 0.0, 6),
             "latency_ms": step.latency_ms,
             "at": now.replace(microsecond=0),
         }

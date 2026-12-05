@@ -4,6 +4,7 @@ import uuid
 from dataclasses import asdict
 from datetime import date, datetime, timezone
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -33,14 +34,19 @@ class Reading(BaseModel):
     model_size: str = "28M"
 
 
+Language = Literal["en", "fr"]
+
+
 class RunRequest(BaseModel):
     farm_id: str
     cutoff: date
     mode: str = "agents"
+    language: Language = "en"
 
 
 class Answer(BaseModel):
     value: float
+    language: Language = "en"
 
 
 class OutboxDecision(BaseModel):
@@ -154,7 +160,7 @@ def reading(body: Reading) -> dict:
 def run(body: RunRequest) -> dict:
     run_farm = agent_entry("farmanach.agents.orchestrator", "run_farm")
     try:
-        return result_fields(run_farm(body.farm_id, body.cutoff, mode=body.mode))
+        return result_fields(run_farm(body.farm_id, body.cutoff, mode=body.mode, language=body.language))
     except ValueError as error:
         raise bad_request(error) from error
 
@@ -163,7 +169,7 @@ def run(body: RunRequest) -> dict:
 def answer(ask_id: str, body: Answer) -> dict:
     answer_ask = agent_entry("farmanach.agents.resume", "answer_ask")
     try:
-        return result_fields(answer_ask(ask_id, body.value))
+        return result_fields(answer_ask(ask_id, body.value, language=body.language))
     except ValueError as error:
         raise bad_request(error) from error
 

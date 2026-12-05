@@ -1,0 +1,12 @@
+.desk { margin-top: var(--gap); }
+.desk-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.desk-head .btn { height: 38px; padding: 0 18px; white-space: nowrap; }
+.desk-status { min-height: 20px; margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+.desk-result { margin-top: 6px; }
+.desk-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; }
+.desk-reason { max-width: 72ch; margin-top: 10px; }
+.desk-note { max-width: 72ch; margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+.desk-note a { color: var(--accent); }
+.desk-message { display: grid; gap: 4px; max-width: 72ch; margin: 12px 0 0; padding: 4px 0 4px 14px; border-left: 3px solid var(--accent); }
+.desk-order { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 14px; font-size: 13px; color: var(--ink-2); }
+.desk-order .btn { height: 38px; padding: 0 18px; }
