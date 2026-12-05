@@ -3,7 +3,7 @@
 -- Not applied by init-db; run by hand or through farmanach.data.sim2.load_years().
 ALTER TABLE farmanach.sim2_daily DROP PARTITION 2025;
 INSERT INTO farmanach.sim2_daily
-SELECT toUInt32(LAMBX) * 100000 + toUInt32(LAMBY) AS cell_id, toDate(parseDateTime(toString(DATE), '%Y%m%d')) AS date,
+SELECT toUInt32(LAMBX) * 100000 + toUInt32(LAMBY) AS cell_id, makeDate(intDiv(DATE, 10000), intDiv(DATE, 100) % 100, DATE % 100) AS date,
        PRENEI, PRELIQ, T, FF, Q, DLI, SSI, HU, EVAP, ETP, PE, SWI, SSWI_10J, DRAINC, RUNC,
        RESR_NEIGE, RESR_NEIGE6, HTEURNEIGE, HTEURNEIGE6, HTEURNEIGEX, SNOW_FRAC, ECOULEMENT,
        WG_RACINE, WGI_RACINE, TINF_H, TSUP_H

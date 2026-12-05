@@ -6,7 +6,7 @@ def test_insert_statement_maps_columns():
     sql = insert_statement(url)
     assert url in sql
     assert "toUInt32(LAMBX) * 100000 + toUInt32(LAMBY)" in sql
-    assert "toDate(parseDateTime(toString(DATE), '%Y%m%d'))" in sql
+    assert "makeDate(intDiv(DATE, 10000), intDiv(DATE, 100) % 100, DATE % 100)" in sql  # parseDateTime fails before 1971
     assert "format_csv_delimiter = ';'" in sql
     assert sql.startswith("INSERT INTO farmanach.sim2_daily")
 
