@@ -29,7 +29,7 @@ const STEPS: { title: string; data: string; change: string; state: string }[] = 
     title: 'D’autres cultures, d’autres stades',
     data: 'Températures SIM2 pour les sommes de degrés-jours ; un référentiel sourcé par culture',
     change: 'Le seuil suit le stade de la culture ; le même outil pour le blé, le tournesol, la vigne.',
-    state: 'Le référentiel accepte une culture sans code',
+    state: 'Les seuils tiennent dans un fichier sourcé ; le choix par parcelle reste à brancher',
   },
   {
     title: 'Tout le bassin, pour les gestionnaires de l’eau',
