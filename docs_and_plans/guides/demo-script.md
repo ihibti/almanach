@@ -37,7 +37,7 @@ If the page fails, record on `http://localhost:8000/`: the same three steps on o
 | 1:50 | Result: "Commencer l'arrosage, départ le 19 juin", 71 %. Point at the score chips, then click **Valider le plan**. | "Now it is 71 %: start tomorrow, with the order of the round. The scores under it go to Langfuse: references checked, same answer as the rule, a cent and a half of model cost, and, because this is a replay, confirmed by the rest of the season. Nothing leaves without the grower's approval." |
 | 2:05 | Click **Voir ces étapes dans Langfuse**. Show the same steps as spans, the tokens, the scores. Then Datasets, `onset-episodes-v1`. | "The same steps, as a trace. The 38 replay dates are a Langfuse dataset with a scored experiment: the agents decided 32 dates, none wrong, and asked 6 times, one fewer than the plain rule with its undecided band." |
 | 2:30 | `backtest-results.md`, the three season tables. | "Three seasons, every cell, 13 million stored forecasts, each season scored in five seconds of SQL. Held-out 2026: error 0.050 against 0.064 for persistence at seven days, and the decision is worth 0.56 of perfect foresight. The misses: at 14 days in 2026 that falls to 0.15, and in wet 2024 persistence beats Timestral at seven days in two regions." |
-| 2:50 | Back to the page, **20 June**: "Commencer l'arrosage samedi 21 juin". Tick "Montrer ce qui s'est réellement passé ensuite". | "Two days later no question is needed: start on the 21st. The soil really crossed the line on 28 June." |
+| 2:50 | Back to the page, **20 June**: "Commencer l'arrosage samedi 21 juin". Tick "Montrer ce qui s'est réellement passé ensuite". | "Two days later no question is needed: start on the 21st. The soil really crossed the line on 28 June. And the long memory: since 1970, from where this farm stood on 18 June, the soil ran short within two weeks one year in five. ClickHouse answers that from 205 million rows in 30 milliseconds." |
 
 ## Closing line (15 seconds, over the block "Et demain" at the bottom of the page)
 
@@ -54,6 +54,8 @@ If the page fails, record on `http://localhost:8000/`: the same three steps on o
 | 0.050 against 0.064; 0.56; 0.15 | `backtest_scores`, season 2026, leads 7 and 14 |
 | 32 decided, 0 wrong, 6 asks; table 7 asks | `experiments/agents-2025/results.jsonl` |
 | About 0.015 dollars a run | `cost_usd` score on the trace |
+| One year in five since 1970 (42 of 198 cell-years), 0.03 s | `sql/031_years_crossing_since_1970.sql` on the shared service |
+| 2,215 cells above the threshold on 1 May 2025, 9,578 on 30 June | `GET /api/national` for each date |
 
 ## Do not say
 
