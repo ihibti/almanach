@@ -1,0 +1,82 @@
+from __future__ import annotations
+
+import argparse
+import time
+from collections.abc import Sequence
+from datetime import date
+
+REGION_SQL = """
+SELECT if(c.region = '', 'outside the region outlines', c.region) AS region, count() AS cells, countIf(f.p_below_trigger > %(ratio)s) AS at_risk
+FROM {database}.forecasts AS f
+LEFT JOIN (SELECT cell_id, region FROM {database}.cells FINAL) AS c ON c.cell_id = f.cell_id
+WHERE f.run_id = %(run)s AND f.lead_day = %(lead)s
+GROUP BY region
+ORDER BY at_risk DESC, region
+"""
+
+
+def parse_date(text: str) -> date:
+    try:
+        return date.fromisoformat(text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a date; use YYYY-MM-DD") from error
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="farmanach")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    sweep = commands.add_parser("sweep", help="forecast every cell for one date and store the result")
+    sweep.add_argument("--cutoff", type=parse_date, required=True)
+    sweep.add_argument("--model-size", default="5M")
+    sweep.add_argument("--lead", type=int, default=7)
+
+    backtest = commands.add_parser("backtest", help="forecast a season's dates, then score them in SQL")
+    backtest.add_argument("--season", type=int, required=True)
+    backtest.add_argument("--model-size", default="5M")
+    backtest.add_argument("--step-days", type=int, default=2)
+    backtest.add_argument("--score-only", action="store_true")
+
+    table = commands.add_parser("table", help="apply the table rule to one farm for one date")
+    table.add_argument("--farm", required=True)
+    table.add_argument("--cutoff", type=parse_date, required=True)
+    table.add_argument("--model-size", default="5M")
+    return parser
+
+
+def run_sweep(args: argparse.Namespace) -> None:
+    from farmanach.config import settings
+    from farmanach.core.runbook import load_runbook
+    from farmanach.db import query_rows
+    from farmanach.forecast.service import forecast_cutoff
+
+    started = time.monotonic()
+    run_id = forecast_cutoff(args.cutoff, model_size=args.model_size)
+    print(f"run {run_id} stored in {time.monotonic() - started:.1f} s")
+    ratio = load_runbook().cost_loss_ratio
+    rows = query_rows(REGION_SQL.format(database=settings().clickhouse_database), {"ratio": ratio, "run": run_id, "lead": args.lead})
+    print(f"cells with more than a {ratio:.0%} chance of being below the trigger in {args.lead} days:")
+    for row in rows:
+        print(f"  {row['region']}: {row['at_risk']} of {row['cells']}")
+
+
+def run_backtest_command(args: argparse.Namespace) -> None:
+    from farmanach.forecast.backtest import run_backtest, score
+
+    if args.score_only:
+        score(args.season, args.model_size)
+    else:
+        run_backtest(args.season, model_size=args.model_size, step_days=args.step_days)
+    print(f"backtest_scores updated for season {args.season}, model {args.model_size}")
+
+
+def run_table_command(args: argparse.Namespace) -> None:
+    from farmanach.core.table_run import run_table
+
+    print(run_table(args.farm, args.cutoff, model_size=args.model_size))
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    {"sweep": run_sweep, "backtest": run_backtest_command, "table": run_table_command}[args.command](args)
+    return 0
