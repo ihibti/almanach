@@ -216,12 +216,12 @@ export default function App() {
           </section>
         </div>
 
+        <DeskRun cutoff={cutoff} />
+
         <div className="work">
           <Asks cutoff={cutoff} answers={answers} onAnswer={(v) => setAnswers(v === undefined ? {} : { probe: v })} onShow={showSector} onAsk={ask} />
           <Outbox cutoff={cutoff} answers={answers} status={status} onStatus={(id, s) => setStatus((x) => ({ ...x, [id]: s }))} onAsk={ask} onShare={share} attached={attachedIds} />
         </div>
-
-        <DeskRun cutoff={cutoff} />
 
         <NationalMap cutoff={cutoff} />
 
