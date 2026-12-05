@@ -6,7 +6,7 @@ import pytest
 
 from farmanach.core.round import FarmDecision
 from farmanach.db import as_utc
-from farmanach.desk.flow import Step, deliberate, grounding_share
+from farmanach.desk.flow import Step, deliberate, grounding_share, rule_statement
 from farmanach.desk.llm import Reply, estimate_cost, reply_text
 from farmanach.desk.roles import agent_of
 from farmanach.desk.rows import answered_ask_row, ask_row, expired_ask_row, decision_rows, forecast_summary, outbox_row, output_rows, round_plan
@@ -261,3 +261,18 @@ def test_every_agent_is_told_the_language_of_the_page():
     default = FakeLLM()
     deliberate(facts(), default, MODELS, NullTracer(), "agents", check(False)[0])
     assert default.payloads["drafter"]["language"] == "en"
+
+
+def test_rule_statement_says_which_side_of_the_threshold_the_chance_is():
+    above = rule_statement({"farm_chance": 0.503, "cost_loss_ratio": 0.16, "rule_action": "start"})
+    assert "50% is above 16%, so the cost-loss rule alone says start." in above
+    below = rule_statement({"farm_chance": 0.025, "cost_loss_ratio": 0.16, "rule_action": "wait"})
+    assert "2% is at or below 16%, so the cost-loss rule alone says wait." in below
+
+
+def test_the_orchestrator_gets_the_rule_statement_and_no_raw_keys():
+    llm = FakeLLM()
+    deliberate(facts(), llm, MODELS, NullTracer(), "agents", check(False)[0])
+    payload = llm.payloads["orchestrator.decide"]
+    assert "30% is above 16%" in payload["rule_statement"]
+    assert "farm_chance" not in payload and "cost_loss_ratio" not in payload

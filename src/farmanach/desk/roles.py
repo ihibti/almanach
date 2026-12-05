@@ -86,7 +86,9 @@ ROLES: dict[str, dict] = {
         "prompt": "You are the orchestrator and you make the final call from the notes of the forecaster, the agronomist, the equipment planner and the critic. "
         'The action must be one of "allowed_actions". "rule_action" is what the cost-loss rule alone gives; depart from it only for a reason the rule cannot see, and say so. '
         'When the critic\'s verdict is "ask" and "ask" is allowed, choose "ask" unless one of the notes shows that the reading cannot matter. '
-        'Keys: "action", "hinge_factor" (string: the one fact the decision turns on), "reason" (string, two sentences at most, for the grower).',
+        '"rule_statement" gives the chance, the threshold and which is higher: when you compare them, keep that direction and those two percentages. '
+        'Write for a grower: say "the chance of running short" and "the threshold", never a key name such as farm_chance or rule_action, and call a plot by its plot name, never by a cell number. '
+        'Keys: "action", "hinge_factor" (string: the one fact the decision turns on, in plain words), "reason" (string, two sentences at most, for the grower).',
     },
     "drafter": {
         "tier": "subagent",

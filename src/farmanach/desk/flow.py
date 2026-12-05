@@ -108,6 +108,16 @@ def call(
     raise Escalation(agent, problem)
 
 
+def rule_statement(rule: Mapping) -> str:
+    chance, threshold = float(rule["farm_chance"]), float(rule["cost_loss_ratio"])
+    side = "above" if chance > threshold else "at or below"
+    return (
+        f"The chance that the most exposed plot falls below the trigger before the reel reaches it is {chance:.0%}. "
+        f"The decision threshold (cost of a pass divided by the loss it avoids) is {threshold:.0%}. "
+        f"{chance:.0%} is {side} {threshold:.0%}, so the cost-loss rule alone says {rule['rule_action']}."
+    )
+
+
 def grounding_share(cited: list[str], runbook_keys: set[str]) -> float:
     return sum(1 for key in cited if key in runbook_keys) / len(cited) if cited else 0.0
 
@@ -173,7 +183,7 @@ def deliberate(
         allowed = ["start", "wait", *(["ask"] if ask_allowed else [])]
         decision = call_agent(
             "orchestrator.decide",
-            {**notes, "critic": verdict.model_dump() if verdict else None, "reading_check": reading_check, "rule_action": rule["rule_action"], "farm_chance": rule["farm_chance"], "cost_loss_ratio": rule["cost_loss_ratio"], "allowed_actions": allowed, "reading_given": reading},
+            {**notes, "critic": verdict.model_dump() if verdict else None, "reading_check": reading_check, "rule_action": rule["rule_action"], "rule_statement": rule_statement(rule), "allowed_actions": allowed, "reading_given": reading},
             llm, models, tracer, steps,
             lambda parsed: None if parsed.action in allowed else f"action must be one of {allowed}",
         )
