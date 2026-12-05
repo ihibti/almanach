@@ -1,6 +1,6 @@
 # Backtest results
 
-Produced by `farmanach backtest` and scored in ClickHouse by `sql/040_backtest.sql` (per lead) and `sql/041_backtest_by_region.sql` (per region). The same statements run on the shared ClickHouse service, where the forecasts and scores are stored: 8.6 million forecast rows for the two seasons, each season scored in 5 to 6 seconds.
+Produced by `farmanach backtest` and scored in ClickHouse by `sql/040_backtest.sql` (per lead) and `sql/041_backtest_by_region.sql` (per region). The same statements run on the shared ClickHouse service, where the forecasts and scores are stored: 13.0 million forecast rows for the three seasons, each season scored in 5 to 6 seconds.
 
 ## How to read the tables
 
