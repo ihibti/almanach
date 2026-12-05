@@ -1,6 +1,6 @@
-models/
-vendor/
-data/
+/models/
+/vendor/
+/data/
 .env
 .env.*
 !.env.example
