@@ -1,0 +1,192 @@
+import json
+from datetime import date, datetime
+
+import pytest
+
+from farmanach.core.round import FarmDecision
+from farmanach.desk.flow import deliberate, grounding_share
+from farmanach.desk.llm import Reply, reply_text
+from farmanach.desk.roles import agent_of
+from farmanach.desk.rows import answered_ask_row, ask_row, decision_rows, forecast_summary, outbox_row, output_rows, round_plan
+from farmanach.desk.trace import NullTracer
+
+MODELS = {"orchestrator": "large", "subagent": "medium"}
+GOOD = {
+    "forecaster": {"chance_statement": "30 % within 10 days", "trust": "medium", "trust_reason": "error 0.048 against 0.061"},
+    "agronomist": {"recommendation": "start", "reasons": ["chance above the ratio"], "cited_keys": ["trigger_swi", "pass_cost_eur_ha"]},
+    "planner": {"hinge_plot_id": "p2", "constraint": "the round takes 2 days"},
+    "critic": {"verdict": "proceed", "hinge_factor": "plot p2", "reason": "same action at every reading"},
+    "orchestrator.decide": {"action": "start", "hinge_factor": "plot p2", "reason": "chance above the ratio"},
+    "drafter": {"title": "Start the round", "message": "Start on 19 June."},
+}
+
+
+class FakeLLM:
+    def __init__(self, **overrides):
+        self.replies = {agent: [json.dumps(reply)] for agent, reply in GOOD.items()}
+        for agent, replies in overrides.items():
+            self.replies[agent.replace("__", ".")] = [reply if isinstance(reply, str) else json.dumps(reply) for reply in replies]
+        self.calls = []
+
+    def complete(self, model, messages):
+        agent = agent_of(messages[0]["content"])
+        self.calls.append((agent, model))
+        replies = self.replies[agent]
+        return Reply(replies.pop(0) if len(replies) > 1 else replies[0], 100, 20, 5)
+
+
+def facts(within_band=False, rule_action="start", reading=None):
+    return {
+        "farm_id": "f1",
+        "cutoff": "2025-06-18",
+        "review_on": "2025-06-21",
+        "soil_now": {"10": 0.56},
+        "forecast": {},
+        "backtest": None,
+        "reading": reading,
+        "rule": {"trigger_swi": 0.45, "cost_loss_ratio": 0.16, "band": 0.15, "review_days": 3, "farm_chance": 0.3, "rule_action": rule_action, "table_action": "ask" if within_band else rule_action, "within_band": within_band},
+        "round": {"hinge_plot_id": "p2", "start_date_if_started": "2025-06-19", "last_plot": {"plot_id": "p2", "watered_on": "2025-06-20"}},
+        "runbook": {"trigger_swi": {"value": 0.45}, "pass_cost_eur_ha": {"value": 40.0}},
+    }
+
+
+def check(could_change):
+    calls = []
+
+    def what_if():
+        calls.append(1)
+        return {"could_change_action": could_change}
+
+    return what_if, calls
+
+
+def test_every_agent_runs_once_and_the_orchestrator_uses_the_large_model():
+    llm = FakeLLM()
+    outcome = deliberate(facts(), llm, MODELS, NullTracer(), "agents", check(False)[0])
+    assert [step.agent for step in outcome.steps] == ["forecaster", "agronomist", "planner", "critic", "orchestrator.decide", "drafter"]
+    assert {model for agent, model in llm.calls if agent.startswith("orchestrator")} == {"large"}
+    assert {model for agent, model in llm.calls if not agent.startswith("orchestrator")} == {"medium"}
+    assert (outcome.action, outcome.ask_kind, outcome.grounding, outcome.differs_from_rule) == ("start", "", 1.0, False)
+    assert outcome.draft["title"] == "Start the round"
+
+
+def test_ungrounded_finding_is_retried_once_then_escalates_to_a_review_ask():
+    bad = {**GOOD["agronomist"], "cited_keys": ["made_up"]}
+    outcome = deliberate(facts(), FakeLLM(agronomist=[bad, bad]), MODELS, NullTracer(), "agents", check(False)[0])
+    assert (outcome.action, outcome.ask_kind, outcome.reason) == ("ask", "review", "ungrounded finding")
+    assert [step.accepted for step in outcome.steps if step.agent == "agronomist"] == [False, False]
+    assert outcome.grounding == 0.0
+
+
+def test_ungrounded_finding_corrected_on_retry_proceeds():
+    bad = {**GOOD["agronomist"], "cited_keys": ["made_up"]}
+    outcome = deliberate(facts(), FakeLLM(agronomist=[bad, GOOD["agronomist"]]), MODELS, NullTracer(), "agents", check(False)[0])
+    assert outcome.action == "start" and outcome.grounding == 1.0
+
+
+def test_malformed_json_retries_once_then_asks_for_review():
+    outcome = deliberate(facts(), FakeLLM(forecaster=["not json", "{still not"]), MODELS, NullTracer(), "agents", check(False)[0])
+    assert (outcome.action, outcome.ask_kind, outcome.reason) == ("ask", "review", "malformed output from forecaster")
+
+
+def test_no_critic_mode_skips_the_critic_and_the_reading_check():
+    what_if, calls = check(True)
+    outcome = deliberate(facts(within_band=True), FakeLLM(), MODELS, NullTracer(), "agents_no_critic", what_if)
+    assert "critic" not in [step.agent for step in outcome.steps] and calls == []
+
+
+def test_inside_the_band_the_reading_check_runs_and_the_orchestrator_follows_the_critic():
+    what_if, calls = check(True)
+    ask = {"verdict": "ask", "hinge_factor": "soil water of plot p2", "reason": "a reading would change the action"}
+    final = {"action": "ask", "hinge_factor": "soil water of plot p2", "reason": "a reading settles it"}
+    outcome = deliberate(facts(within_band=True), FakeLLM(critic=[ask], orchestrator__decide=[final]), MODELS, NullTracer(), "agents", what_if)
+    assert calls == [1]
+    assert (outcome.action, outcome.ask_kind, outcome.reason) == ("ask", "probe_reading", "a reading settles it")
+    assert [step.agent for step in outcome.steps][-2:] == ["orchestrator.decide", "drafter"]
+    assert outcome.reading_check == {"could_change_action": True}
+
+
+def test_outside_the_band_there_is_no_reading_check_and_no_ask():
+    what_if, calls = check(True)
+    ask = {"action": "ask", "hinge_factor": "x", "reason": "y"}
+    outcome = deliberate(facts(), FakeLLM(orchestrator__decide=[ask, GOOD["orchestrator.decide"]]), MODELS, NullTracer(), "agents", what_if)
+    assert calls == [] and outcome.action == "start"
+    assert [step.accepted for step in outcome.steps if step.agent == "orchestrator.decide"] == [False, True]
+
+
+def test_the_critic_cannot_ask_when_a_reading_would_not_change_the_action():
+    ask = {"verdict": "ask", "hinge_factor": "x", "reason": "y"}
+    outcome = deliberate(facts(within_band=True), FakeLLM(critic=[ask, GOOD["critic"]]), MODELS, NullTracer(), "agents", check(False)[0])
+    assert outcome.action == "start"
+    assert [step.accepted for step in outcome.steps if step.agent == "critic"] == [False, True]
+
+
+def test_no_second_ask_once_a_reading_was_given():
+    what_if, calls = check(True)
+    ask = {"action": "ask", "hinge_factor": "x", "reason": "y"}
+    outcome = deliberate(facts(within_band=True, reading={"cell_id": 10, "swi": 0.44}), FakeLLM(orchestrator__decide=[ask, GOOD["orchestrator.decide"]]), MODELS, NullTracer(), "agents", what_if)
+    assert calls == [] and outcome.action == "start"
+
+
+def test_a_decision_against_the_rule_is_flagged():
+    wait = {"action": "wait", "hinge_factor": "rain", "reason": "20 mm forecast tomorrow"}
+    outcome = deliberate(facts(), FakeLLM(orchestrator__decide=[wait]), MODELS, NullTracer(), "agents", check(False)[0])
+    assert outcome.action == "wait" and outcome.differs_from_rule
+
+
+def test_unknown_mode_is_rejected():
+    with pytest.raises(ValueError, match="mode must be"):
+        deliberate(facts(), FakeLLM(), MODELS, NullTracer(), "table")
+
+
+def test_reply_text_reads_plain_strings_and_chunk_lists():
+    assert reply_text('{"a": 1}') == '{"a": 1}'
+    assert reply_text([{"type": "thinking", "thinking": [{"type": "text", "text": "hm"}]}, {"type": "text", "text": '{"a": 1}'}]) == '{"a": 1}'
+
+
+def test_grounding_share():
+    assert grounding_share(["trigger_swi", "made_up"], {"trigger_swi"}) == 0.5
+    assert grounding_share([], {"trigger_swi"}) == 0.0
+
+
+RULE = FarmDecision("start", 0.3, "p2", ["p1", "p2"], [0, 1], {"p1": 0.1, "p2": 0.3})
+PLOTS = [{"plot_id": "p1", "cell_id": 10, "area_ha": 12.0}, {"plot_id": "p2", "cell_id": 11, "area_ha": 6.0}]
+NOW = datetime(2026, 12, 5, 14, 30, 0, 5000)
+
+
+def test_round_plan_dates_and_hinge():
+    plan = round_plan(RULE, PLOTS, 12.0, date(2025, 6, 18))
+    assert (plan["days_to_finish"], plan["start_date_if_started"], plan["last_plot"]) == (2, "2025-06-19", {"plot_id": "p2", "watered_on": "2025-06-20"})
+    assert (plan["hinge_plot_id"], plan["hinge_cell_id"], plan["hinge_watered_on_day"], plan["area_ha"]) == ("p2", 11, 2, 18.0)
+
+
+def test_forecast_summary_keeps_the_chosen_leads():
+    rows = [{"cell_id": 10, "lead_day": lead, "quantiles": [0.3 + 0.01 * i for i in range(21)]} for lead in range(1, 15)]
+    summary = forecast_summary(rows, {10: [0.1 * lead / 14 for lead in range(1, 15)]})["10"]
+    assert summary["days_ahead"] == [1, 3, 5, 7, 10, 14]
+    assert (summary["q10"][0], summary["median"][0], summary["q90"][0]) == (0.32, 0.4, 0.48)
+    assert summary["chance_below_trigger"][-1] == 0.1
+
+
+def test_rows_written_for_an_ask_then_its_answer():
+    llm = FakeLLM(critic=[{"verdict": "ask", "hinge_factor": "h", "reason": "r"}], orchestrator__decide=[{"action": "ask", "hinge_factor": "h", "reason": "r"}])
+    outcome = deliberate(facts(within_band=True), llm, MODELS, NullTracer(), "agents", check(True)[0])
+    outputs = output_rows(outcome.steps, "run1", "trace1", NOW)
+    assert [row["step"] for row in outputs] == list(range(1, len(outcome.steps) + 1))
+    assert json.loads(outputs[0]["output"])["trust"] == "medium" and outputs[4]["model"] == "large"
+    decisions = decision_rows("run1", "f1", date(2025, 6, 18), RULE, outcome, 0.16, {"model_size": "28M"}, "agents", "trace1")
+    assert {(row["action"], row["source"], row["trace_id"], row["start_date"], row["watered_on"]) for row in decisions} == {("ask", "agents", "trace1", None, None)}
+    ask = ask_row("ask1", "run1", "p2", outcome, NOW)
+    assert (ask["status"], ask["kind"], ask["reason"], ask["value"]) == ("open", "probe_reading", "r", None)
+    answered = answered_ask_row(ask, 0.2, NOW)
+    assert (answered["status"], answered["value"]) == ("answered", 0.2)
+    with pytest.raises(ValueError, match="already answered"):
+        answered_ask_row(answered, 0.2, NOW)
+
+
+def test_outbox_row_carries_the_rule_and_table_actions():
+    outcome = deliberate(facts(), FakeLLM(), MODELS, NullTracer(), "agents", check(False)[0])
+    row = outbox_row("o1", "run1", "f1", outcome, round_plan(RULE, PLOTS, 12.0, date(2025, 6, 18)), "trace1", NOW)
+    payload = json.loads(row["payload"])
+    assert (row["status"], row["kind"], row["trace_id"]) == ("pending", "work_order", "trace1")
+    assert (payload["action"], payload["rule_action"], payload["table_action"], payload["differs_from_rule"], payload["start_date"]) == ("start", "start", "start", False, "2025-06-19")

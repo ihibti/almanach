@@ -3,6 +3,8 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime, timedelta
 
+from farmanach.db import as_utc
+
 HORIZON = 14
 OUTBOX_DECISIONS = ("approved", "rejected")
 
@@ -52,10 +54,10 @@ def decided_outbox_row(row: Mapping, status: str, decided_by: str, now: datetime
         raise ValueError("decided_by must name the person who decided")
     if row["status"] != "pending":
         raise ValueError(f"work order {row['item_id']} is already {row['status']}")
-    return {**row, "status": status, "decided_by": decided_by.strip(), "decided_at": now.replace(microsecond=0), "updated_at": now}
+    return {**{key: as_utc(field) for key, field in row.items()}, "status": status, "decided_by": decided_by.strip(), "decided_at": now.replace(microsecond=0), "updated_at": now}
 
 
 def result_fields(result: object) -> dict:
-    names = ("run_id", "trace_id", "action", "start_date", "ask_id", "outbox_id")
+    names = ("run_id", "trace_id", "action", "start_date", "ask_id", "outbox_id", "trace_url", "reason", "hinge_factor", "title", "message", "rule_action", "table_action")
     source = result if isinstance(result, Mapping) else {name: getattr(result, name, None) for name in names}
     return {name: (iso(source[name]) if isinstance(source.get(name), date) else source.get(name)) for name in names}

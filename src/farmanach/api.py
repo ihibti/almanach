@@ -14,7 +14,8 @@ from farmanach.core.round import farm_decision
 from farmanach.core.runbook import load_runbook
 from farmanach.core.sensitivity import reading_sensitivity, run_probabilities
 from farmanach.core.table_run import plot_forecasts, read_farm
-from farmanach.db import insert_rows, query_rows
+from farmanach.db import insert_rows, latest_rows, query_rows
+from farmanach.desk import run as desk_run
 from farmanach.forecast.service import forecast_cutoff
 from farmanach.views import build_snapshot, decided_outbox_row, result_fields
 
@@ -53,11 +54,11 @@ def bad_request(error: Exception) -> HTTPException:
     return HTTPException(status_code=422, detail=str(error))
 
 
-def stream_d(module: str, name: str):
+def agent_entry(module: str, name: str):
     try:
         return getattr(__import__(module, fromlist=[name]), name)
-    except (ImportError, AttributeError) as error:
-        raise HTTPException(status_code=501, detail=f"{module}.{name} is not on main yet (stream D)") from error
+    except (ImportError, AttributeError):
+        return getattr(desk_run, name)
 
 
 @app.get("/api/health")
@@ -144,7 +145,7 @@ def reading(body: Reading) -> dict:
 
 @app.post("/api/runs")
 def run(body: RunRequest) -> dict:
-    run_farm = stream_d("farmanach.agents.orchestrator", "run_farm")
+    run_farm = agent_entry("farmanach.agents.orchestrator", "run_farm")
     try:
         return result_fields(run_farm(body.farm_id, body.cutoff, mode=body.mode))
     except ValueError as error:
@@ -153,7 +154,7 @@ def run(body: RunRequest) -> dict:
 
 @app.post("/api/asks/{ask_id}/answer")
 def answer(ask_id: str, body: Answer) -> dict:
-    answer_ask = stream_d("farmanach.agents.resume", "answer_ask")
+    answer_ask = agent_entry("farmanach.agents.resume", "answer_ask")
     try:
         return result_fields(answer_ask(ask_id, body.value))
     except ValueError as error:
@@ -162,25 +163,22 @@ def answer(ask_id: str, body: Answer) -> dict:
 
 @app.get("/api/asks")
 def asks(farm_id: str) -> list[dict]:
-    db = database()
-    return query_rows(
-        f"SELECT * FROM {db}.asks FINAL WHERE plot_id IN (SELECT plot_id FROM {db}.plots FINAL WHERE farm_id = %(farm)s) ORDER BY asked_at DESC LIMIT 50",
-        {"farm": farm_id},
-    )
+    where = f"plot_id IN (SELECT plot_id FROM {database()}.plots FINAL WHERE farm_id = %(farm)s)"
+    return sorted(latest_rows("asks", "ask_id", where, {"farm": farm_id}), key=lambda row: row["asked_at"], reverse=True)[:50]
 
 
 @app.get("/api/outbox")
 def outbox(farm_id: str) -> list[dict]:
-    return query_rows(f"SELECT * FROM {database()}.outbox FINAL WHERE farm_id = %(farm)s ORDER BY created_at DESC LIMIT 50", {"farm": farm_id})
+    return sorted(latest_rows("outbox", "item_id", "farm_id = %(farm)s", {"farm": farm_id}), key=lambda row: row["created_at"], reverse=True)[:50]
 
 
 @app.post("/api/outbox/{item_id}")
 def decide_outbox(item_id: str, body: OutboxDecision) -> dict:
-    rows = query_rows(f"SELECT * FROM {database()}.outbox FINAL WHERE item_id = %(item)s", {"item": item_id})
+    rows = latest_rows("outbox", "item_id", "item_id = %(item)s", {"item": item_id})
     if not rows:
         raise HTTPException(status_code=404, detail=f"unknown work order {item_id!r}")
     try:
-        row = decided_outbox_row(rows[0], body.status, body.decided_by, datetime.now(timezone.utc).replace(tzinfo=None))
+        row = decided_outbox_row(rows[0], body.status, body.decided_by, datetime.now(timezone.utc))
     except ValueError as error:
         raise bad_request(error) from error
     insert_rows("outbox", [row])

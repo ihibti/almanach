@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -10,6 +12,16 @@ from clickhouse_connect import common
 from farmanach.config import settings
 
 SECURE_PORTS = (443, 8443, 9440)
+
+
+def latest_rows(table: str, key: str, where: str = "1", params: dict | None = None, order: str = "updated_at") -> list[dict]:
+    return query_rows(f"SELECT * FROM {qualified(table, settings().clickhouse_database)} WHERE {where} ORDER BY {order} DESC LIMIT 1 BY {key}", params)
+
+
+def as_utc(value: object) -> object:
+    if isinstance(value, datetime) and value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value
 
 
 def qualified(table: str, database: str) -> str:

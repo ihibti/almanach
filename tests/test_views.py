@@ -58,5 +58,7 @@ def test_result_fields_from_an_object_and_a_mapping():
     class Result:
         run_id, trace_id, action, start_date, ask_id, outbox_id = "r1", "t1", "start", date(2025, 6, 21), None, "o1"
 
-    assert result_fields(Result()) == {"run_id": "r1", "trace_id": "t1", "action": "start", "start_date": "2025-06-21", "ask_id": None, "outbox_id": "o1"}
+    fields = result_fields(Result())
+    assert {name: fields[name] for name in ("run_id", "trace_id", "action", "start_date", "ask_id", "outbox_id")} == {"run_id": "r1", "trace_id": "t1", "action": "start", "start_date": "2025-06-21", "ask_id": None, "outbox_id": "o1"}
+    assert fields["trace_url"] is None
     assert result_fields({"run_id": "r2", "action": "ask", "ask_id": "a1"})["ask_id"] == "a1"
