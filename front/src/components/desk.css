@@ -1,4 +1,4 @@
-.desk { margin-top: var(--gap); }
+.desk { margin-top: var(--gap); scroll-margin-top: 96px; }
 .desk-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .desk-head .btn { height: 38px; padding: 0 18px; white-space: nowrap; }
 .desk-status { min-height: 20px; margin-top: 8px; font-size: 13px; color: var(--ink-2); }

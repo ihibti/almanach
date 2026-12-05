@@ -21,6 +21,7 @@ export function DeskRun({ cutoff }: { cutoff: string }) {
   const [reading, setReading] = useState('')
   const [order, setOrder] = useState<'' | 'approved' | 'rejected'>('')
   const token = useRef(0)
+  const card = useRef<HTMLElement>(null)
   const [steps, setSteps] = useState<DeskStep[]>([])
   const [scores, setScores] = useState<Record<string, DeskScore>>({})
 
@@ -59,6 +60,7 @@ export function DeskRun({ cutoff }: { cutoff: string }) {
   const watched = async (work: (progressId: string) => Promise<DeskResult>) => {
     const mine = token.current
     const progressId = crypto.randomUUID()
+    card.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     let live = true
     setSteps([])
     setScores({})
@@ -103,7 +105,7 @@ export function DeskRun({ cutoff }: { cutoff: string }) {
   const busy = phase !== 'idle'
   const working = phase === 'running' || phase === 'answering'
   return (
-    <section className="box desk" aria-labelledby="desk-title">
+    <section className="box desk" aria-labelledby="desk-title" ref={card}>
       <div className="desk-head">
         <div>
           <h2 id="desk-title">Avis des agents</h2>
