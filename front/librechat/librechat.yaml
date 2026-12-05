@@ -14,8 +14,9 @@ endpoints:
       apiKey: "${MISTRAL_API_KEY}"
       baseURL: "https://api.mistral.ai/v1"
       models:
-        default: ["mistral-large-4-0", "mistral-medium-latest"]
-        fetch: true
+        # Mistral Large 4 is the chat model. The list is fixed so the picker cannot drift to another model.
+        default: ["mistral-large-4-0"]
+        fetch: false
       titleConvo: true
       titleModel: "mistral-medium-latest"
       modelDisplayLabel: "Mistral"

@@ -1,6 +1,6 @@
 import { RULE, SECTORS, dayMonth, longDay } from '../data/farm'
 import { decide, fr, pct, roundCost, type Answers } from '../lib/forecast'
-import { topicForPlan, type ChatTopic } from '../lib/librechat'
+import { attachDecision, attachPlan, type Attachment } from '../lib/librechat'
 import type { Status } from '../lib/view'
 import { UiIcon } from './Sprite'
 
@@ -9,7 +9,8 @@ interface Props {
   answers: Answers
   status: Record<string, Status>
   onStatus: (id: string, s: Status) => void
-  onChat: (t: ChatTopic) => void
+  onAsk: (question: string, attach: Attachment[]) => void
+  onShare: (a: Attachment) => void
 }
 
 export interface Plan {
@@ -58,7 +59,7 @@ export function planText(cutoff: string, answers: Answers): Plan | null {
   }
 }
 
-export function Outbox({ cutoff, answers, status, onStatus, onChat }: Props) {
+export function Outbox({ cutoff, answers, status, onStatus, onAsk, onShare }: Props) {
   const plan = planText(cutoff, answers)
   const s = plan ? (status[plan.id] ?? 'pending') : 'pending'
 
@@ -113,9 +114,17 @@ export function Outbox({ cutoff, answers, status, onStatus, onChat }: Props) {
                 </button>
               </>
             )}
-            <button type="button" className="text-btn chat-link" onClick={() => onChat(topicForPlan(cutoff, answers, plan))}>
+            <button
+              type="button"
+              className="text-btn chat-link"
+              onClick={() => onAsk('Justifie ce plan, puis dis ce qui pourrait le faire changer.', [attachDecision(cutoff, answers), attachPlan(plan)])}
+            >
               <UiIcon name="chat" size={12} />
               Discuter avec l’agent
+            </button>
+            <button type="button" className="text-btn chat-link" onClick={() => onShare(attachPlan(plan))}>
+              <UiIcon name="attach" size={12} />
+              Joindre à ma question
             </button>
           </div>
           <p className="trace-note">Décision de la règle de référence. La trace Langfuse s’affichera ici quand les agents seront branchés.</p>

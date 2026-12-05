@@ -1,7 +1,20 @@
-# LibreChat online (Hugging Face Space)
+# LibreChat for the Agent panel
 
-Puts a LibreChat instance online for the page's "Agent" panel, with Mistral as its only endpoint.
+Two ways to run LibreChat with Mistral as its only endpoint: Docker on this machine, or a Hugging Face Space online.
 Nothing here contains a secret: keys are typed into the Space's settings.
+
+## On this machine, with Docker
+
+```bash
+cd front/librechat
+docker compose up -d        # LibreChat on http://localhost:3080, with its own MongoDB
+docker compose logs -f librechat
+docker compose down         # stop (data is kept in Docker volumes)
+```
+
+`docker-compose.yml` runs two containers: LibreChat and MongoDB. It mounts `librechat.yaml` and already allows the page (ports 5173 and 5179) to show LibreChat in its side panel.
+It reads `front/librechat/.env`, which is ignored by git and must hold `MISTRAL_API_KEY`, `CREDS_KEY` (64 hex characters), `CREDS_IV` (32), `JWT_SECRET` and `JWT_REFRESH_SECRET` (`openssl rand -hex 32`).
+First visit: register an account on http://localhost:3080, then set `ALLOW_REGISTRATION` to `"false"` in the compose file if the machine is shared.
 
 ## What is in this folder
 
@@ -9,9 +22,10 @@ Nothing here contains a secret: keys are typed into the Space's settings.
 |---|---|
 | `librechat.yaml` | Declares the Mistral endpoint. The Space reads it from GitHub through `CONFIG_PATH`, so a push to `main` updates the instance at its next restart. |
 | `Dockerfile` | The official template's Dockerfile plus `CONFIG_PATH`. |
-| `env.additions` | The variables to set, for a self-hosted LibreChat. |
+| `docker-compose.yml` | LibreChat and MongoDB on this machine. |
+| `env.additions` | The variables to set, for a LibreChat installed another way. |
 
-## Steps (about 15 minutes, all in a browser)
+## Online, on a Hugging Face Space (about 15 minutes, all in a browser)
 
 1. **Database.** Create a free cluster on MongoDB Atlas, allow access from anywhere (`0.0.0.0/0`), copy the connection string.
 2. **Space.** On huggingface.co: New Space, SDK "Docker", blank template, public. Upload this folder's `Dockerfile` as the Space's `Dockerfile`, and add `app_port: 3080` to the front matter of the Space's `README.md`.

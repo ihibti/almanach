@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { RULE, longDay, runOf, type Sector } from '../data/farm'
 import { askedSector, baseDecision, decide, fr, readingFromSwi, swiFromReading, type Answers } from '../lib/forecast'
-import { topicForAsk, type ChatTopic } from '../lib/librechat'
+import { attachDecision, attachSector, type Attachment } from '../lib/librechat'
 import { UiIcon } from './Sprite'
 
 interface Ask {
@@ -20,7 +20,7 @@ interface Props {
   answers: Answers
   onAnswer: (value: number | undefined) => void
   onShow: (sectorId: string) => void
-  onChat: (t: ChatTopic) => void
+  onAsk: (question: string, attach: Attachment[]) => void
 }
 
 interface Impact {
@@ -70,8 +70,8 @@ const parse = (text: string) => {
 }
 
 function AskForm({
-  cutoff, ask, answers, onAnswer, onShow, onChat,
-}: { cutoff: string; ask: Ask; answers: Answers; onAnswer: Props['onAnswer']; onShow: Props['onShow']; onChat: Props['onChat'] }) {
+  cutoff, ask, answers, onAnswer, onShow, onAsk,
+}: { cutoff: string; ask: Ask; answers: Answers; onAnswer: Props['onAnswer']; onShow: Props['onShow']; onAsk: Props['onAsk'] }) {
   const [text, setText] = useState('')
   const [error, setError] = useState('')
   const needed = true
@@ -129,7 +129,12 @@ function AskForm({
       <button type="button" className="text-btn" onClick={() => onShow(ask.sector.id)}>
         Voir la prévision
       </button>
-      <button type="button" className="text-btn chat-link" onClick={() => onChat(topicForAsk(cutoff, ask.question, ask.sector, answers))}>
+      <button type="button" className="text-btn chat-link" onClick={() =>
+          onAsk(`Tu me demandes : « ${ask.question} » Pourquoi, et que décideras-tu selon la valeur ?`, [
+            attachDecision(cutoff, answers),
+            attachSector(cutoff, ask.sector, answers),
+          ])
+        }>
         <UiIcon name="chat" size={12} />
         Demander à l’agent
       </button>
@@ -138,7 +143,7 @@ function AskForm({
 
   return (
     <li className={needed ? 'ask ask-b is-needed' : 'ask ask-b'}>
-      <div className="askb-top">
+      <div>
         <div>
           {meta}
           <h3>{ask.question}</h3>
@@ -181,7 +186,7 @@ function AskForm({
   )
 }
 
-export function Asks({ cutoff, answers, onAnswer, onShow, onChat }: Props) {
+export function Asks({ cutoff, answers, onAnswer, onShow, onAsk }: Props) {
   const sector = askedSector(cutoff)
   const base = baseDecision(cutoff)
 
@@ -211,7 +216,7 @@ export function Asks({ cutoff, answers, onAnswer, onShow, onChat }: Props) {
         <>
           <p className="box-intro">Sans ce relevé, le plan ne part pas.</p>
           <ul className="asks">
-            <AskForm key={cutoff} cutoff={cutoff} ask={ask} answers={answers} onAnswer={onAnswer} onShow={onShow} onChat={onChat} />
+            <AskForm key={cutoff} cutoff={cutoff} ask={ask} answers={answers} onAnswer={onAnswer} onShow={onShow} onAsk={onAsk} />
           </ul>
         </>
       ) : (

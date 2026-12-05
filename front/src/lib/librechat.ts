@@ -1,9 +1,9 @@
 // Intégration LibreChat : URL de l'instance, lien vers une discussion pré-remplie,
-// et questions contextuelles construites à partir des données de la parcelle.
+// données de l'écran jointes aux questions, et exemples de questions.
 // Paramètres d'URL documentés : https://www.librechat.ai/docs/features/url_query
 
-import { FARM, PLOTS, RULE, SECTORS, longDay, runOf, shortDay, yearOf, type Sector } from '../data/farm'
-import { chances, decide, fr, pct, quantilesFor, askedSector, totalArea, type Answers } from './forecast'
+import { FARM, HORIZON, PLOTS, RULE, dayMonth, longDay, runOf, shortDay, yearOf, type Plot, type Sector } from '../data/farm'
+import { chances, crossing, decide, fr, pct, quantilesFor, askedSector, sectorById, totalArea, type Answers } from './forecast'
 
 const env = import.meta.env
 export const LIBRECHAT_URL: string = (env.VITE_LIBRECHAT_URL || 'http://localhost:3080').replace(/\/$/, '')
@@ -47,61 +47,105 @@ export async function isReachable(timeoutMs = 3000) {
   }
 }
 
-/** Les données que l'écran affiche, mises en phrases pour l'agent. */
-function context(cutoff: string, answers: Answers, only?: Sector) {
+/* ------------------------------------------------------------------ */
+/* Données jointes : ce que l'utilisateur choisit de montrer à l'agent  */
+/* ------------------------------------------------------------------ */
+
+/** Un morceau de l'écran joint à la prochaine question. */
+export interface Attachment {
+  id: string
+  /** Texte court de l'étiquette dans le panneau. */
+  label: string
+  /** Ce qui est transmis à l'agent. */
+  text: string
+}
+
+const dayLine = (cutoff: string, sector: Sector, i: number, answers: Answers) => {
+  const q = quantilesFor(cutoff, sector, answers, askedSector(cutoff)?.id).q[i]
+  const p = chances(cutoff, sector, answers)[i]
+  return `${longDay(cutoff, i + 1)} : eau disponible ${pct(q[10])} le plus probable, entre ${pct(q[2])} et ${pct(q[18])} (8 chances sur 10) ; ${pct(p)} de chances d’être sous le seuil de 45 %`
+}
+
+/** Un jour de prévision pour un secteur. */
+export function attachDay(cutoff: string, sector: Sector, i: number, answers: Answers): Attachment {
   const d = decide(cutoff, answers)
-  const asked = askedSector(cutoff)?.id
-  const lines = [
-    `${FARM.name}, ${FARM.place}. Journée rejouée : ${longDay(cutoff)} ${yearOf(cutoff)}.`,
-    `Maïs irrigué : ${PLOTS.length} parcelles réelles (RPG 2023), ${fr(totalArea(), 1)} ha. Décision : quand lancer le premier tour d’eau.`,
-    `Seuil : irriguer quand l’eau disponible (SWI) tombe à 45 % (${RULE.triggerSource}). Un passage de 30 mm coûte 40 €/ha et protège au moins 250 €/ha : ratio 0,16, zone d’attente ±0,15.`,
-    `Enrouleur fictif : ${FARM.reel} ha par jour, un tour dure ${d.duration} jours.`,
+  const n = sector.plots.filter((p) => d.watered[p.id] === i + 1).length
+  const pass = d.action === 'start' ? (n ? ` ; l’enrouleur y arrose ${n} parcelle${n > 1 ? 's' : ''} ce jour-là` : ' ; pas de passage de l’enrouleur ce jour-là') : ''
+  return {
+    id: `day-${sector.id}-${i}`,
+    label: `${shortDay(cutoff, i + 1)}, ${sector.name.replace('Secteur ', '')}`,
+    text: `${sector.name}, ${dayLine(cutoff, sector, i, answers)}${pass}.`,
+  }
+}
+
+/** Les 14 jours d'un secteur. */
+export function attachSector(cutoff: string, sector: Sector, answers: Answers): Attachment {
+  const lines = Array.from({ length: HORIZON }, (_, i) => `  ${dayLine(cutoff, sector, i, answers)}`)
+  const c = crossing(chances(cutoff, sector, answers))
+  return {
+    id: `sector-${sector.id}`,
+    label: `${sector.name}, 14 jours`,
+    text: `${sector.name} (${sector.plots.length} parcelles, ${fr(sector.area, 1)} ha, maille SIM2 ${sector.id}), ${pct(runOf(cutoff)[sector.id].obs)} d’eau disponible aujourd’hui. ${c.median ? `Seuil atteint vers le ${dayMonth(cutoff, c.median)}.` : 'Seuil non atteint dans les 14 jours.'}\n${lines.join('\n')}`,
+  }
+}
+
+/** Une parcelle : surface, risque avant le passage de l'enrouleur, jour d'arrosage. */
+export function attachParcel(cutoff: string, plot: Plot, answers: Answers): Attachment {
+  const d = decide(cutoff, answers)
+  const sector = sectorById(plot.cell)
+  const id = plot.id.replace(/^\d{4}-/, '')
+  return {
+    id: `plot-${plot.id}`,
+    label: `Parcelle ${id}`,
+    text: `Parcelle ${id} (RPG 2023), ${sector.name.toLowerCase()}, ${fr(plot.area, 2)} ha : ${pct(runOf(cutoff)[sector.id].obs)} d’eau disponible aujourd’hui ; ${pct(d.risks[plot.id])} de chances de passer sous le seuil avant le passage de l’enrouleur ; arrosée le ${dayMonth(cutoff, d.watered[plot.id])} si le tour part ${longDay(cutoff, 1)}${plot.id === d.hinge.id ? ' ; c’est la parcelle la plus exposée' : ''}.`,
+  }
+}
+
+const decisionLine = (cutoff: string, answers: Answers) => {
+  const d = decide(cutoff, answers)
+  const what = d.action === 'ask' ? 'un relevé de sonde est demandé avant de décider' : d.action === 'start' ? `lancer le tour ${longDay(cutoff, 1)}` : `attendre et revoir ${longDay(cutoff, RULE.reviewDays)}`
+  return `Décision du jour : ${what}. ${pct(d.probability)} de chances que la parcelle la plus exposée (${d.hingeSector.name.toLowerCase()}) manque d’eau avant le passage de l’enrouleur ; on lance au-dessus de 16 %, on mesure d’abord entre 1 % et 31 %.`
+}
+
+export function attachDecision(cutoff: string, answers: Answers): Attachment {
+  const d = decide(cutoff, answers)
+  return {
+    id: 'decision',
+    label: 'La décision',
+    text: `${decisionLine(cutoff, answers)} Tour complet : ${d.duration} jours, ${fr(totalArea() * RULE.passCost)} € (${RULE.passCost} €/ha pour ${RULE.passMm} mm).${answers.probe !== undefined ? ` Relevé de sonde reçu : ${fr(answers.probe, 1)} % d’humidité volumique.` : ''}`,
+  }
+}
+
+export function attachPlan(plan: { title: string; lines: string[]; rounds: { sector: string; when: string; detail: string }[] }): Attachment {
+  const rounds = plan.rounds.map((r) => `  ${r.when} : ${r.sector} (${r.detail})`).join('\n')
+  return { id: 'plan', label: 'Le plan du tour', text: `Plan proposé : ${plan.title}.${rounds ? `\n${rounds}` : ''}\n${plan.lines.join(' ')}` }
+}
+
+/** Le texte qui sera envoyé : un cadre court, les données jointes, puis la question. */
+export function compose(cutoff: string, answers: Answers, question: string, attachments: Attachment[]) {
+  const frame = [
+    `${FARM.name}, ${FARM.place} : ${PLOTS.length} parcelles de maïs irrigué, ${fr(totalArea(), 1)} ha. Journée rejouée : ${longDay(cutoff)} ${yearOf(cutoff)}.`,
+    `Règles : on irrigue quand l’eau disponible tombe à 45 % ; un passage de ${RULE.passMm} mm coûte ${RULE.passCost} €/ha et protège au moins ${RULE.passProtects} €/ha ; l’enrouleur fait ${FARM.reel} ha par jour.`,
   ]
-  for (const s of only ? [only] : SECTORS) {
-    const q = quantilesFor(cutoff, s, answers, asked).q
-    const p = chances(cutoff, s, answers)
-    const days = q.map((day, i) => `${shortDay(cutoff, i + 1)} ${pct(day[10])} (${pct(day[2])} à ${pct(day[18])}, P<seuil ${pct(p[i])})`).join(' ; ')
-    lines.push(`${s.name} (maille SIM2 ${s.id}, ${s.plots.length} parcelles, ${fr(s.area, 1)} ha), ${pct(runOf(cutoff)[s.id].obs)} aujourd’hui. Prévision Timestral 28M, médiane et fourchette 10–90 % : ${days}.`)
-  }
-  if (answers.probe !== undefined) lines.push(`Relevé de sonde reçu : ${fr(answers.probe, 1)} % d’humidité volumique.`)
-  lines.push(`Décision actuelle : ${d.action === 'ask' ? 'relevé demandé' : d.action === 'start' ? `lancer le tour ${longDay(cutoff, 1)}` : `attendre, revoir ${longDay(cutoff, RULE.reviewDays)}`} ; ${pct(d.probability)} de chances que la parcelle la plus exposée (${d.hingeSector.name}) manque d’eau avant le passage de l’enrouleur.`)
-  return lines.join('\n')
+  const hasDecision = attachments.some((a) => a.id === 'decision')
+  if (!hasDecision) frame.push(decisionLine(cutoff, answers))
+  const data = attachments.length ? `\n\nDonnées jointes par l’agriculteur :\n${attachments.map((a) => `- ${a.text}`).join('\n')}` : ''
+  return `${frame.join('\n')}${data}\n\nQuestion : ${question}\nRéponds simplement, en français, en t’appuyant sur ces chiffres. Si une donnée manque pour répondre, dis laquelle.`
 }
 
-export function topicForAsk(cutoff: string, question: string, sector: Sector, answers: Answers): ChatTopic {
-  return {
-    label: `Relevé demandé, ${sector.name.toLowerCase()}`,
-    prompt: `${context(cutoff, answers, sector)}\n\nTu me demandes : « ${question} » Explique simplement pourquoi cette mesure est nécessaire et ce que tu décideras selon la valeur.`,
-  }
-}
-
-export function topicForPlan(cutoff: string, answers: Answers, plan: { title: string; lines: string[]; rounds: { sector: string; when: string; detail: string }[] }): ChatTopic {
-  const rounds = plan.rounds.map((r) => `${r.when} : ${r.sector} (${r.detail})`).join(' ; ')
-  return {
-    label: 'Plan du tour d’eau',
-    prompt: `${context(cutoff, answers)}\n\nPlan proposé : « ${plan.title} ». ${rounds} ${plan.lines.join(' ')}\n\nJustifie ce plan en t’appuyant sur la prévision, le seuil et le coût, puis dis ce qui pourrait le faire changer.`,
-  }
-}
-
-export function topicForSector(cutoff: string, sector: Sector, answers: Answers): ChatTopic {
-  return {
-    label: `Prévision, ${sector.name.toLowerCase()}`,
-    prompt: `${context(cutoff, answers, sector)}\n\nQuand faut-il irriguer ce secteur, et avec quelle certitude ?`,
-  }
-}
-
-/** Questions proposées dans le panneau, selon la décision du jour. Chacune part avec les données de l'écran. */
-export function suggestions(cutoff: string, answers: Answers): ChatTopic[] {
+/** Questions qu'un agriculteur pose vraiment, selon la décision du jour. */
+export function exampleQuestions(cutoff: string, answers: Answers): string[] {
   const d = decide(cutoff, answers)
-  const ctx = context(cutoff, answers)
   const first =
     d.action === 'ask'
-      ? ['Pourquoi as-tu besoin d’un relevé ?', 'Que se passe-t-il si je ne mesure pas ?']
+      ? ['Je n’ai pas de sonde dans ce secteur, je fais comment ?', 'Si je lance demain sans mesurer, je risque quoi ?']
       : d.action === 'start'
-        ? ['Pourquoi lancer le tour maintenant ?', 'Que coûte un report de deux jours ?']
-        : ['Pourquoi attendre ?', 'Qu’est-ce qui ferait changer la décision ?']
-  return [...first, 'Quelle parcelle est la plus exposée, et pourquoi ?', 'À quel point cette prévision est-elle fiable ?'].map((q) => ({
-    label: q,
-    prompt: `${ctx}\n\n${q} Réponds simplement, en t’appuyant sur ces chiffres.`,
-  }))
+        ? ['Par quelles parcelles je commence demain matin ?', 'Si je décale de deux jours, qu’est-ce que je perds ?']
+        : ['Je peux partir trois jours sans surveiller ?', 'À partir de quand ça devient urgent ?']
+  return [
+    ...first,
+    'S’il tombe 15 mm ce week-end, ça change le plan ?',
+    'L’enrouleur tombe en panne une journée : je sacrifie quelles parcelles ?',
+    'Combien me coûte ce tour, et qu’est-ce que je perds si je ne le fais pas ?',
+  ]
 }

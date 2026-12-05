@@ -1,7 +1,8 @@
 import { FARM, PLOTS, RULE, dayMonth, longDay, runOf } from '../data/farm'
+import { UiIcon } from './Sprite'
 import { chances, crossing, decide, pct, roundCost, totalArea, type Answers } from '../lib/forecast'
 
-export function DecisionCard({ cutoff, answers }: { cutoff: string; answers: Answers }) {
+export function DecisionCard({ cutoff, answers, onAsk, onShare }: { cutoff: string; answers: Answers; onAsk: (question: string) => void; onShare: () => void }) {
   const d = decide(cutoff, answers)
   const settled = answers.probe !== undefined
   const lo = Math.max(0.01, RULE.ratio - RULE.band)
@@ -88,6 +89,17 @@ export function DecisionCard({ cutoff, answers }: { cutoff: string; answers: Ans
           <dd className="stat-sub">{FARM.reel} ha par jour</dd>
         </div>
       </dl>
+
+      <p className="ask-agent">
+        <button type="button" className="text-btn chat-link" onClick={() => onAsk('Explique-moi cette décision simplement, puis dis ce qui la ferait changer.')}>
+          <UiIcon name="chat" size={12} />
+          Demander à l’agent d’expliquer cette décision
+        </button>
+        <button type="button" className="text-btn chat-link" onClick={onShare}>
+          <UiIcon name="attach" size={12} />
+          Joindre à ma question
+        </button>
+      </p>
 
       <details className="more">
         <summary>D’où viennent ces chiffres</summary>

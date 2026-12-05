@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { HORIZON, RULE, SECTORS, longDay, runOf, shortDay, yearOf } from '../data/farm'
 import { askedSector, chances, crossing, decide, fr, pct, quantilesFor, sectorById, type Answers } from '../lib/forecast'
-import { topicForSector, type ChatTopic } from '../lib/librechat'
+import { attachDay, attachSector, type Attachment } from '../lib/librechat'
 import { UiIcon } from './Sprite'
 
 interface Props {
@@ -12,7 +12,8 @@ interface Props {
   approved: boolean
   onDay: (d: number) => void
   onSector: (id: string) => void
-  onChat: (t: ChatTopic) => void
+  onAsk: (question: string, attach: Attachment[]) => void
+  onShare: (a: Attachment) => void
 }
 
 // Axe du graphique d'eau disponible.
@@ -21,7 +22,7 @@ const MAX = 0.8
 const y = (v: number) => Math.max(0, Math.min(100, ((v - MIN) / (MAX - MIN)) * 100))
 const LEADS = Array.from({ length: HORIZON }, (_, i) => i)
 
-export function Forecast({ cutoff, day, sector: sectorId, answers, approved, onDay, onSector, onChat }: Props) {
+export function Forecast({ cutoff, day, sector: sectorId, answers, approved, onDay, onSector, onAsk, onShare }: Props) {
   const [hindsight, setHindsight] = useState(false)
   const sector = sectorById(sectorId)
   const asked = askedSector(cutoff)?.id
@@ -60,9 +61,20 @@ export function Forecast({ cutoff, day, sector: sectorId, answers, approved, onD
         <div className="fgrid fgrid-days">
           <span />
           {LEADS.map((i) => (
-            <button key={i} type="button" className={`fday${sel(i)}`} onClick={() => onDay(i)} aria-pressed={i === day}>
-              {shortDay(cutoff, i + 1)}
-            </button>
+            <span key={i} className={`fdayw${sel(i)}`}>
+              <button type="button" className="fday" onClick={() => onDay(i)} aria-pressed={i === day}>
+                {shortDay(cutoff, i + 1)}
+              </button>
+              <button
+                type="button"
+                className="share"
+                onClick={() => onShare(attachDay(cutoff, sector, i, answers))}
+                title={`Joindre ${longDay(cutoff, i + 1)} à ma question`}
+                aria-label={`Joindre la prévision du ${longDay(cutoff, i + 1)} à ma question`}
+              >
+                <UiIcon name="attach" size={12} />
+              </button>
+            </span>
           ))}
         </div>
 
@@ -150,9 +162,13 @@ export function Forecast({ cutoff, day, sector: sectorId, answers, approved, onD
             ? `Le ${sector.name.toLowerCase()} passe sous le seuil vers le ${longDay(cutoff, cross.median)}`
             : `Le ${sector.name.toLowerCase()} ne devrait pas passer sous le seuil dans les 14 jours`}
           {cross.earliest && cross.median && cross.earliest < cross.median ? `, au plus tôt le ${longDay(cutoff, cross.earliest)}.` : '.'}{' '}
-          <button type="button" className="text-btn chat-link" onClick={() => onChat(topicForSector(cutoff, sector, answers))}>
+          <button type="button" className="text-btn chat-link" onClick={() => onAsk('Quand faut-il irriguer ce secteur, et avec quelle certitude ?', [attachSector(cutoff, sector, answers)])}>
             <UiIcon name="chat" size={12} />
             Demander à l’agent
+          </button>{' '}
+          <button type="button" className="text-btn chat-link" onClick={() => onShare(attachSector(cutoff, sector, answers))}>
+            <UiIcon name="attach" size={12} />
+            Joindre ces 14 jours
           </button>
         </p>
 

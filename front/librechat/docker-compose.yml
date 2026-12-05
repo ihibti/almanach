@@ -1,0 +1,46 @@
+# LibreChat for Farmanach, on this machine: the app and its MongoDB, nothing else.
+#   cd front/librechat && docker compose up -d      -> http://localhost:3080
+# Secrets live in ./.env (ignored by git); see env.additions for what it holds.
+services:
+  librechat:
+    image: ghcr.io/danny-avila/librechat-dev:latest
+    container_name: farmanach-librechat
+    ports:
+      - "3080:3080"
+    depends_on:
+      - mongodb
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3080
+      MONGO_URI: mongodb://mongodb:27017/LibreChat
+      CONFIG_PATH: /app/librechat.yaml
+      DOMAIN_CLIENT: http://localhost:3080
+      DOMAIN_SERVER: http://localhost:3080
+      SEARCH: "false"
+      ALLOW_REGISTRATION: "true"
+      # Let the Farmanach page show LibreChat in its side panel.
+      CSP_ENABLED: "true"
+      CSP_REPORT_ONLY: "false"
+      X_FRAME_OPTIONS: "off"
+      CSP_FRAME_ANCESTORS: "'self' http://localhost:5173 http://localhost:5179"
+      # The page checks /health from another port: allow same-site reads (default is same-origin).
+      CROSS_ORIGIN_RESOURCE_POLICY: same-site
+    volumes:
+      - ./librechat.yaml:/app/librechat.yaml:ro
+      - librechat-uploads:/app/uploads
+      - librechat-images:/app/client/public/images
+
+  mongodb:
+    image: mongo:7
+    container_name: farmanach-mongodb
+    restart: unless-stopped
+    command: mongod --noauth
+    volumes:
+      - mongo-data:/data/db
+
+volumes:
+  mongo-data:
+  librechat-uploads:
+  librechat-images:

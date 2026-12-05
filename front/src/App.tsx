@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { Asks } from './components/Asks'
 import { ChatDrawer } from './components/ChatDrawer'
 import { DecisionCard } from './components/Decision'
@@ -11,7 +11,7 @@ import { UiIcon } from './components/Sprite'
 import { DATES, DEMO_DATES, FARM, HORIZON, PLOTS, SECTORS, dayMonth, longDay, yearOf } from './data/farm'
 import { baseDecision, decide, fr, pct, totalArea, type Answers } from './lib/forecast'
 import { useReducedMotion, useTicker } from './lib/hooks'
-import { isReachable, suggestions, type ChatTopic } from './lib/librechat'
+import { attachDecision, attachParcel, compose, exampleQuestions, isReachable, type Attachment, type ChatTopic } from './lib/librechat'
 import { mapView, type MapView, type Status } from './lib/view'
 
 function story(view: MapView) {
@@ -38,12 +38,26 @@ export default function App() {
   const [status, setStatus] = useState<Record<string, Status>>({})
   const [chat, setChat] = useState<{ open: boolean; topic: ChatTopic | null; nonce: number }>({ open: false, topic: null, nonce: 0 })
   const openChat = (topic: ChatTopic | null) => setChat((c) => ({ open: true, topic, nonce: c.nonce + 1 }))
+
+  // Données de l'écran que l'utilisateur a choisi de joindre à sa prochaine question.
+  const [attachments, setAttachments] = useState<Attachment[]>([])
+  const share = (a: Attachment) => {
+    setAttachments((list) => (list.some((x) => x.id === a.id) ? list : [...list, a]))
+    setChat((c) => ({ ...c, open: true }))
+  }
+  /** Envoie une question : les données jointes, plus celles que le lien cliqué apporte. */
+  const ask = (question: string, extra: Attachment[] = []) => {
+    const all = [...attachments, ...extra.filter((e) => !attachments.some((a) => a.id === e.id))]
+    openChat({ label: question, prompt: compose(cutoff, answers, question, all) })
+    setAttachments([])
+  }
   const closeChat = useCallback(() => setChat((c) => ({ ...c, open: false })), [])
 
   // Changer de date rejoue une autre journée : le relevé saisi ne vaut plus.
   const setCutoff = (c: string) => {
     setCutoffState(c)
     setAnswers({})
+    setAttachments([])
     setDay(0)
     setSector(baseDecision(c).hingeSector.id)
   }
@@ -82,6 +96,19 @@ export default function App() {
       return next
     })
 
+  const [chatWidth, setChatWidth] = useState(480)
+  // « / » ouvre le panneau de l'agent, prêt à recevoir une question.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return
+      e.preventDefault()
+      setChat((c) => ({ ...c, open: true }))
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   // LibreChat répond-il ? Vérifié au chargement, puis à la demande.
   const [link, setLink] = useState<'checking' | 'up' | 'down'>('checking')
   const checkLink = useCallback(() => {
@@ -91,7 +118,7 @@ export default function App() {
   useEffect(checkLink, [checkLink])
 
   return (
-    <div className={chat.open ? 'shell chat-open' : 'shell'}>
+    <div className={chat.open ? 'shell chat-open' : 'shell'} style={{ '--chat-w': `${chatWidth}px` } as CSSProperties}>
       <header className="top">
         <div className="top-in">
           <div className="farm-id">
@@ -154,7 +181,7 @@ export default function App() {
             >
               <i className={`dot dot-${link}`} aria-hidden="true" />
               <span>Agent</span>
-              <UiIcon name="chat" size={15} />
+              <kbd>/</kbd>
             </button>
           </div>
         </div>
@@ -162,7 +189,7 @@ export default function App() {
 
       <main className="page">
         <div className="hero" id="decision">
-          <DecisionCard cutoff={cutoff} answers={answers} />
+          <DecisionCard cutoff={cutoff} answers={answers} onAsk={(q) => ask(q, [attachDecision(cutoff, answers)])} onShare={() => share(attachDecision(cutoff, answers))} />
 
           <section className="map-block" aria-labelledby="map-title">
             <div className="map-head">
@@ -182,16 +209,24 @@ export default function App() {
         </div>
 
         <div className="work">
-          <Asks cutoff={cutoff} answers={answers} onAnswer={(v) => setAnswers(v === undefined ? {} : { probe: v })} onShow={showSector} onChat={openChat} />
-          <Outbox cutoff={cutoff} answers={answers} status={status} onStatus={(id, s) => setStatus((x) => ({ ...x, [id]: s }))} onChat={openChat} />
+          <Asks cutoff={cutoff} answers={answers} onAnswer={(v) => setAnswers(v === undefined ? {} : { probe: v })} onShow={showSector} onAsk={ask} />
+          <Outbox cutoff={cutoff} answers={answers} status={status} onStatus={(id, s) => setStatus((x) => ({ ...x, [id]: s }))} onAsk={ask} onShare={share} />
         </div>
 
         <DeskRun cutoff={cutoff} />
 
-        <Parcels cutoff={cutoff} answers={answers} approved={approved} selected={sector} onSector={setSector} />
+        <Parcels
+          cutoff={cutoff}
+          answers={answers}
+          approved={approved}
+          selected={sector}
+          onSector={setSector}
+          onAsk={(q) => ask(q)}
+          onShare={(id) => share(attachParcel(cutoff, PLOTS.find((p) => p.id === id)!, answers))}
+        />
 
         <div id="forecast">
-          <Forecast cutoff={cutoff} day={day} sector={sector} answers={answers} approved={approved} onDay={setDay} onSector={setSector} onChat={openChat} />
+          <Forecast cutoff={cutoff} day={day} sector={sector} answers={answers} approved={approved} onDay={setDay} onSector={setSector} onAsk={ask} onShare={share} />
         </div>
 
         <p className="foot">
@@ -207,8 +242,13 @@ export default function App() {
         topic={chat.topic}
         nonce={chat.nonce}
         link={link}
-        suggestions={suggestions(cutoff, answers)}
-        onAsk={openChat}
+        suggestions={exampleQuestions(cutoff, answers)}
+        attachments={attachments}
+        onRemove={(id) => setAttachments((list) => list.filter((a) => a.id !== id))}
+        preview={(q) => compose(cutoff, answers, q, attachments)}
+        onQuestion={(q) => ask(q)}
+        width={chatWidth}
+        onWidth={setChatWidth}
         onRetry={checkLink}
         onClose={closeChat}
         onNew={() => openChat(null)}

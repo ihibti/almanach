@@ -1,5 +1,6 @@
 import { PLOTS, RULE, dayMonth, runOf } from '../data/farm'
 import { chances, crossing, decide, fr, pct, sectorById, type Answers } from '../lib/forecast'
+import { UiIcon } from './Sprite'
 
 interface Props {
   cutoff: string
@@ -7,10 +8,12 @@ interface Props {
   approved: boolean
   selected: string
   onSector: (id: string) => void
+  onAsk: (question: string) => void
+  onShare: (plotId: string) => void
 }
 
 /** Les 20 parcelles, dans l'ordre de passage de l'enrouleur. */
-export function Parcels({ cutoff, answers, approved, selected, onSector }: Props) {
+export function Parcels({ cutoff, answers, approved, selected, onSector, onAsk, onShare }: Props) {
   const d = decide(cutoff, answers)
   const rows = [...PLOTS].sort((a, b) => d.watered[a.id] - d.watered[b.id] || a.id.localeCompare(b.id))
   const cross: Record<string, ReturnType<typeof crossing>> = {}
@@ -36,6 +39,9 @@ export function Parcels({ cutoff, answers, approved, selected, onSector }: Props
               <th scope="col">Seuil atteint vers</th>
               <th scope="col">Risque avant passage</th>
               <th scope="col">Arrosage ({state.toLowerCase()})</th>
+              <th scope="col">
+                <span className="sr-only">Joindre</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -71,6 +77,20 @@ export function Parcels({ cutoff, answers, approved, selected, onSector }: Props
                     </span>
                   </td>
                   <td data-label="Arrosage">{dayMonth(cutoff, d.watered[p.id])}</td>
+                  <td className="cell-share">
+                    <button
+                      type="button"
+                      className="share"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onShare(p.id)
+                      }}
+                      title="Joindre cette parcelle à ma question"
+                      aria-label={`Joindre la parcelle ${p.id.replace('2023-', '')} à ma question`}
+                    >
+                      <UiIcon name="attach" size={12} />
+                    </button>
+                  </td>
                 </tr>
               )
             })}
@@ -79,7 +99,10 @@ export function Parcels({ cutoff, answers, approved, selected, onSector }: Props
       </div>
       <p className="fc-foot">
         Risque avant passage : chance que la parcelle passe sous le seuil de 45 % avant que l’enrouleur l’atteigne. Le trait marque le
-        seuil de décision de 16 %. Les parcelles d’un même secteur partagent la même maille SIM2, donc la même prévision.
+        seuil de décision de 16 %. Les parcelles d’un même secteur partagent la même maille SIM2, donc la même prévision.{' '}
+        <button type="button" className="text-btn" onClick={() => onAsk('Pourquoi l’enrouleur passe-t-il dans cet ordre, et quelle parcelle est la plus exposée ?')}>
+          Demander à l’agent pourquoi cet ordre
+        </button>
       </p>
     </section>
   )
