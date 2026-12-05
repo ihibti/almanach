@@ -5,7 +5,8 @@ import time
 import math
 import tomllib
 import uuid
-from dataclasses import asdict, dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from threading import Lock
 
@@ -56,6 +57,21 @@ class RunResult:
     cost_loss_ratio: float | None = None
     cost_usd: float | None = None
     seconds: float | None = None
+
+
+def plot_names(plots: Sequence[Mapping], hinge_plot_id: str) -> dict[str, str]:
+    names: dict[str, str] = {}
+    for plot in plots:
+        cell = str(int(plot["cell_id"]))
+        if plot["plot_id"] == hinge_plot_id or cell not in names:
+            names[cell] = str(plot["plot_id"])
+    return names
+
+
+def with_plot_names(text: str, names: Mapping[str, str]) -> str:
+    for cell, plot_id in names.items():
+        text = text.replace(cell, plot_id)
+    return text
 
 
 def now_utc() -> datetime:
@@ -217,6 +233,13 @@ def run_farm(
         outcome: Outcome = deliberate(facts, llm, models, tracer, mode, what_if)
         trace_id, now = tracer.trace_id(), now_utc()
         plan = facts["round"]
+        names = plot_names(plots, plan["hinge_plot_id"])
+        outcome = replace(
+            outcome,
+            reason=with_plot_names(outcome.reason, names),
+            hinge_factor=with_plot_names(outcome.hinge_factor, names),
+            draft={key: with_plot_names(value, names) if isinstance(value, str) else value for key, value in outcome.draft.items()} if outcome.draft else outcome.draft,
+        )
         note = {"model_size": model_size, "inputs": INPUTS, "forecast_runs": forecast_runs, "reel_ha_per_day": reel, "rule_action": outcome.rule_action, "table_action": outcome.table_action, "anchored_by": reading.ask_id if reading else "", "reading_volumetric": reading.volumetric if reading else None}
         with tracer.step("clickhouse.write", "tool", input={"tables": ["agent_outputs", "decisions", "asks", "outbox"]}) as handle:
             insert_rows("agent_outputs", output_rows(outcome.steps, run_id, trace_id, now))
