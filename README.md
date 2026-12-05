@@ -16,7 +16,7 @@ Design draft, no product code yet. Everything in this repository was written dur
 | `docs_and_plans/guides/data-sources.md` | Every data source we checked today, with working URLs and gotchas |
 | `docs_and_plans/guides/agronomic-runbook.md` | Sourced thresholds that map a forecast to an action |
 | `docs_and_plans/guides/scenario-experiments.md` | The measurements that chose the scenario: three candidates on 300 cells |
-| `docs_and_plans/work/doing/2026-12-05-almanach-design.md` | The design, the storage contract and the five workstreams |
+| `docs_and_plans/work/doing/2026-12-05-farmanach-design.md` | The design, the storage contract and the five workstreams |
 
 ## Local setup
 

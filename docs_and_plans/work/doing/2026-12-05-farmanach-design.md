@@ -1,6 +1,6 @@
-# Almanach: design
+# Farmanach: design
 
-Status: revised to one scenario after the organizer's advice and a set of measurements; waiting for the team lead's approval. 2026-12-05; submission is at 16:00.
+Status: scenario, operator and data rules approved by the team lead at 12:25 on 2026-12-05. Stream owners are still to be assigned. Submission is at 16:00.
 
 Companion guides in `docs_and_plans/guides/`: `event-brief.md` (rules and scoring), `data-sources.md`, `agronomic-runbook.md` (sourced thresholds), `scenario-experiments.md` (the measurements behind this choice).
 
@@ -8,7 +8,7 @@ Companion guides in `docs_and_plans/guides/`: `event-brief.md` (rules and scorin
 
 One decision, done properly: **when to start irrigating maize.**
 
-Every spring an irrigator has to decide when to launch the first irrigation round. Too early wastes water and money; too late costs yield in the weeks around flowering. Almanach forecasts each plot's root-zone water two weeks ahead with Timestral, and agents led by Mistral Large 4 turn that range, the rain forecast, the crop stage, the cost of a pass and the capacity of the equipment into a start date. When the range does not settle it, the agent asks the grower to read the soil probes instead of guessing.
+Every spring a maize grower has to decide when to launch the first irrigation round. Too early wastes water and money; too late costs yield in the weeks around flowering. Farmanach is that grower's assistant. It forecasts each plot's root-zone water two weeks ahead with Timestral, and agents led by Mistral Large 4 turn that range, the rain forecast, the crop stage, the cost of a pass and the capacity of the equipment into a start date. When the range does not settle it, the agent asks the grower to read the soil probes instead of guessing.
 
 ## Why this scenario
 
@@ -21,15 +21,18 @@ Three candidates were measured on the same 300 cells (`scenario-experiments.md`)
 ## Who decided what
 
 **Decided by the team lead**
+- The name: Farmanach.
 - Farming, open track, France; one aspect, nailed, as the organizer advised.
+- The scenario: maize irrigation onset.
+- The user: a grower, on their own farm.
+- Data has to be real. Equipment may be synthetic for now.
 - Timestral forecasts; Mistral Large 4 prescribes; the agent can ask the grower to measure soil humidity.
 - A decision rests on several factors, never on one report.
 - Ambitious use of Mistral Large 4, and strong observability.
 - Public repository, team of five.
 
 **Proposed here, open to correction**
-- The scenario: maize irrigation onset, chosen on the measurements.
-- The operator: an irrigation adviser at a cooperative or chamber of agriculture, who publishes a weekly irrigation bulletin and advises growers plot by plot.
+- Plots are real maize parcels from the public parcel register (RPG); the grower picks theirs.
 - Equipment enters as a synthetic irrigation log: each farm's reel covers a fixed area per day, so a full round takes several days and must start before the last plot reaches the trigger.
 - A decision table in code is the scored baseline; the agents make the final call and are scored against it.
 
@@ -46,7 +49,7 @@ Three candidates were measured on the same 300 cells (`scenario-experiments.md`)
 
 - Frost, field access, sowing, harvest and cattle. They stay in the runbook for later.
 - Daily scheduling of plots already under irrigation.
-- Real parcels and real equipment data: both are synthetic and labelled.
+- Real equipment data: the equipment log is synthetic and labelled. Nothing else is synthetic.
 - A polished interface.
 
 ## Anti-goals
@@ -99,7 +102,9 @@ The probability of crossing a threshold is read from the 21 quantiles by linear 
 - **SIM2 loads server-side** from the Météo-France URLs into ClickHouse: 1958 to 2026, about 250 million rows.
 - **Analog years.** For a plot and a date, SQL finds the past years whose water level and trend were closest and reports when they reached the trigger. This is both the baseline to beat and a second opinion for the critic.
 - **Rain covariate.** Feed forecast values over the past as well as ahead, or widen the range from stored coverage: mixing observed past rain with forecast future rain cut the error by 19% but dropped coverage from 0.83 to 0.63.
-- **Plots and equipment** are synthetic and labelled: a plot is a SIM2 cell in a maize region with a farm, an area and a reel capacity.
+- **Plots are real.** The IGN parcel API returns the declared maize parcels inside a polygon, with their area and crop code, in under a second and without a key (20 parcels and 141 ha around Mont-de-Marsan for 2023). The grower marks which ones are theirs; each parcel maps to its SIM2 cell.
+- **Equipment is synthetic** and labelled: the farm declares a reel and the area it covers per day.
+- **The grower's reading in replays** is the next day's real analysis value, used as a stand-in, because no measured soil moisture is open for France.
 
 ## Agents
 
@@ -113,10 +118,10 @@ Mistral Large 4 orchestrates. Sub-agents may run on smaller Mistral models. Ever
 | Agronomist | Applies the runbook through the probability tool: trigger, critical window, cost-loss | finding |
 | Equipment planner | Orders the farm's plots by expected crossing date and fits the round to the reel's capacity | round plan |
 | Critic | Checks every cited threshold against the runbook; compares Timestral's range with the analog years; names the factor the decision hinges on; chooses between asking and proceeding | verdict or ask |
-| Drafter | Writes the bulletin and the work order with the range and the cost-loss ratio | outbox item, pending |
+| Drafter | Writes the week's plan and the work order for the reel, with the range and the cost-loss ratio | outbox item, pending |
 
 **Stops that cannot be skipped**
-- Every outbox item waits for the adviser's approval.
+- Every outbox item waits for the grower's approval.
 - An ask halts the run until a reading arrives or the ask expires.
 - When the agents' decision differs from the table's, the run escalates with both shown.
 
@@ -139,7 +144,7 @@ These tables are the interface between workstreams. Agree on them first.
 | `cereobs_weekly` | `crop`, `region`, `week`, stage percentages | A |
 | `analog_years` | `cell_id`, `cutoff`, `analog_year`, `distance`, `days_to_trigger` | A |
 | `nwp_previous_runs` | `cell_id`, `valid_date`, `variable`, `lead_day`, `value` | E |
-| `farms`, `plots` | `farm_id`, `reel_ha_per_day`; `plot_id`, `farm_id`, `cell_id`, `area_ha`, `synthetic` | C |
+| `farms`, `plots` | `farm_id`, `reel_ha_per_day`, `equipment_synthetic`; `plot_id` (RPG parcel id), `farm_id`, `cell_id`, `area_ha`, `crop_code`, `rpg_year` | C |
 | `forecasts` | `run_id`, `cell_id`, `variable`, `cutoff`, `target_date`, `lead_day`, `model_size`, `inputs`, `anchored_by`, `made_at`, `quantiles` (21 values) | B |
 | `backtest_scores` | `season`, `lead_day`, `model_size`, `inputs`, error, quantile loss, coverage, Brier skill, value | B |
 | `decisions` | `run_id`, `plot_id`, `cutoff`, `action`, `start_date`, `probability`, `cost_loss_ratio`, `hinge_factor`, `inputs`, `source` (table or agent), `trace_id` | C, D |
@@ -172,8 +177,8 @@ These tables are the interface between workstreams. Agree on them first.
 
 ## Demo, following the organizers' five steps
 
-1. A trigger: the sweep for a replayed cutoff in late May flags the plots closest to the trigger across France.
-2. The orchestrator's plan for one farm and which agent takes each step.
+1. A trigger: on a replayed date in late May, a grower opens Farmanach on their real maize parcels; the national sweep shows where they stand among every cell in France.
+2. The orchestrator's plan for that farm and which agent takes each step.
 3. The SQL (analog years) and the Timestral call behind the numbers.
 4. The decision card: start date with its range, probability against the 0.16 ratio, the round plan, and an ask. A reading arrives and the decision resolves.
 5. The Langfuse trace for that run with latency and cost, then the backtest table.
@@ -184,9 +189,9 @@ These tables are the interface between workstreams. Agree on them first.
 |---|---|---|
 | A. Data | ClickHouse service; SIM2 and grid load; regions; Céré'Obs maize; wilting point and field capacity per cell; analog-year SQL | `sim2_daily` for 2023 to 2026 within 30 minutes, then the full history |
 | B. Forecast and backtest | Timestral service (5M sweep, 28M deep dive); `forecasts`; backtest SQL; covariate variants; range widening | One cutoff over all cells stored and scored |
-| C. Decision core | Runbook as data; probability from quantiles; cost-loss; crossing date; round planner; synthetic farms and plots; decision backtest | Tested pure functions, then `decisions` for one cutoff |
+| C. Decision core | Runbook as data; probability from quantiles; cost-loss; crossing date; round planner; real parcels from the RPG; synthetic equipment; decision backtest | Tested pure functions, then `decisions` for one cutoff |
 | D. Agents and Langfuse | Orchestrator, sub-agents, tools; traces, scores, dataset, experiments; cost per run | One traced run on one farm |
-| E. Covariates, loop and demo | Open-Meteo pulls for tier 1; approval and ask page; bulletin; video; submission | `nwp_previous_runs` for 300 cells, then the approval page |
+| E. Covariates, loop and demo | Open-Meteo pulls for tier 1; approval and ask page; the week's plan; video; submission | `nwp_previous_runs` for 300 cells, then the approval page |
 
 ## Testing
 
@@ -211,5 +216,5 @@ These tables are the interface between workstreams. Agree on them first.
 - Context length, batch size and the exact cutoffs.
 - Which smaller Mistral models run the sub-agents.
 - The technology of the approval page.
-- The layout of the synthetic farms and plots.
+- Which commune the demo farm sits in, and the page size of the parcel API.
 - The distance measure for analog years.

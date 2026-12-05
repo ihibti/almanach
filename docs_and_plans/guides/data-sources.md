@@ -8,6 +8,7 @@ Checked by live calls on 2026-12-05, without signing up for anything. Reading th
 |---|---|---|---|---|---|
 | Scale tier: soil water, min temperature, rain, evapotranspiration | Météo-France SIM2 grid | 9,892 cells × 26 variables | Daily | 1958-01-01 to 2026-12-04 | `csv.gz`, no auth, Licence Ouverte 2.0 |
 | Leakage-free covariates | Open-Meteo Previous Runs | Any point | Hourly | 2024-02-04 (ECMWF IFS) to today | API, no key, CC BY 4.0, free tier non-commercial |
+| Real maize parcels | IGN API Carto, parcel register (RPG) | Every declared parcel in France | Yearly | 2023 checked | API, no key |
 | Crop stage and hindsight check | FranceAgriMer Céré'Obs | About 1,180 series | Weekly | 2014-S36 to 2026-S45 | 2 XLSX, no auth, Licence Ouverte 2.0 |
 | Measured soil temperature (stretch) | Météo-France hourly stations | 2,144 stations listed | Hourly | 1850s to today | `csv.gz` per département, no auth |
 | Prices (stretch) | EU agri-food data portal | 669 beef series, cereals too | Weekly | 1992 to last week | JSON, no key |
@@ -76,6 +77,18 @@ An honest backtest must feed Timestral the weather forecast that existed on the 
   - IFS soil variables are all NaN.
   - The venue Wi-Fi is one public IP, so the quota is shared with everyone in the room.
 - **Not usable for this:** the Historical Forecast API has no lead dimension (using it would leak), and the single-runs API only reaches back to 2026-09-01.
+
+## Parcel register (RPG) through IGN API Carto
+
+Real declared parcels with their crop, so plots do not have to be invented.
+
+- **Working call:** `https://apicarto.ign.fr/api/rpg/v2?annee=2023&code_cultu=MIS&geom=<GeoJSON polygon, URL-encoded>`
+- **Result for a 10 by 8 km box around Mont-de-Marsan:** 20 maize parcels, 141.4 ha, in 0.3 s.
+- **Properties:** `id_parcel`, `surf_parc` (hectares), `code_cultu` (`MIS` is maize), `code_group`, `culture_d1`, `culture_d2` (cover crops). The geometry is the parcel outline.
+- **Gotchas:**
+  - A point query returns only the parcel under that point, often nothing; query with a polygon.
+  - Whether 20 is the true count or a default page size is UNVERIFIED.
+  - The register does not say which parcels belong to one farm, nor whether a parcel is irrigated. The grower declares both.
 
 ## Céré'Obs (FranceAgriMer)
 
