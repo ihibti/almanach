@@ -4,6 +4,15 @@ A farm advisory desk that acts before the problem shows up, built around one dec
 
 Built on 2026-12-05 at "Ahead of Time", the Mistral and ClickHouse hackathon in Paris (open track, farming).
 
+## Why each tool
+
+| Tool | What it does here that nothing else could |
+|---|---|
+| **Timestral** | The only part that looks forward. With no training on this data it turns the soil-water history of a cell into a range for each of the next 14 days; the chance of running short is read from that range. The agents also call it as a tool: three what-if forecasts around the probe's uncertainty, and one more from the grower's own reading. |
+| **ClickHouse** | The memory and the referee. 205.7 million rows of soil history since 1970 and 13.0 million forecasts; a whole season over France is scored against what happened in 5 seconds of SQL; the similar years are one query. The page, the agents and the backtest read the same tables, and every decision, question and work order is a row. |
+| **Mistral agents** | Five narrow roles, each checked by code: the agronomist must cite the sourced runbook or its answer is rejected, the planner must name the plot the round really ends on, the orchestrator can only choose an action the rule allows. Small models do the narrow jobs; Mistral Large 4 makes the one judgment call, act now or ask the grower. |
+| **Langfuse** | How we know. Every run is one trace with each tool call, each agent, tokens and cost, and six scores, one of them hindsight. The 38 replay dates are a dataset with a scored experiment. |
+
 ## Status
 
 Everything in this repository was written during the event. What runs today:

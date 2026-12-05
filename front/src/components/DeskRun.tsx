@@ -119,6 +119,27 @@ export function DeskRun({ cutoff }: { cutoff: string }) {
         </button>
       </div>
 
+      {!working && !result && (
+        <ul className="desk-tools">
+          <li>
+            <span className="step-tool tool-timestral">Timestral</span>
+            <span>regarde devant : une fourchette pour chacun des 14 jours, recalculée quand la sonde parle</span>
+          </li>
+          <li>
+            <span className="step-tool tool-clickhouse">ClickHouse</span>
+            <span>la mémoire : 205 millions de lignes de sol depuis 1970, chaque prévision, chaque décision</span>
+          </li>
+          <li>
+            <span className="step-tool tool-mistral">Mistral</span>
+            <span>cinq rôles étroits, chacun contrôlé par le code ; Large 4 tranche : agir ou demander un relevé</span>
+          </li>
+          <li>
+            <span className="step-tool tool-langfuse">Langfuse</span>
+            <span>la preuve : chaque étape tracée, chaque passage noté, coût compris</span>
+          </li>
+        </ul>
+      )}
+
       <p className="desk-status" role="status">
         {phase === 'running' && 'Les agents travaillent, environ 30 secondes…'}
         {phase === 'answering' && 'Nouvelle prévision Timestral avec le relevé, puis nouvelle décision, environ 30 secondes…'}
