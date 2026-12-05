@@ -60,6 +60,30 @@ Sources: https://static.data.gouv.fr/resources/donnees-changement-climatique-sim
   - The side of the trigger changes within 7 days on 10% of days in May and 13% in June, against 4% in July.
 - **Frost nights in spring 2025 (cells with `TINF_H` below −2.8 °C, all of France, mountains included):** 1,344 on 17 March, 323 on 1 April, 300 on 17 April.
 
+**Validated on a local ClickHouse 26.12 binary (2026-12-05)**
+
+- `sql/001_schema.sql` applies cleanly: 13 tables.
+- The statement below loaded the 60-day file through `url()` in 13 s: 593,520 rows, 9,892 cells, 2026-10-06 to 2026-12-04, no NULL. Swap the file name for a year to load history.
+
+```sql
+INSERT INTO farmanach.sim2_daily
+SELECT toUInt32(LAMBX) * 100000 + toUInt32(LAMBY), toDate(parseDateTime(toString(DATE), '%Y%m%d')),
+       PRENEI, PRELIQ, T, FF, Q, DLI, SSI, HU, EVAP, ETP, PE, SWI, SSWI_10J, DRAINC, RUNC,
+       RESR_NEIGE, RESR_NEIGE6, HTEURNEIGE, HTEURNEIGE6, HTEURNEIGEX, SNOW_FRAC, ECOULEMENT,
+       WG_RACINE, WGI_RACINE, TINF_H, TSUP_H
+FROM url('https://meteofrance.s3.sbg.io.cloud.ovh.net/data/REF_CC/SIM/QUOT_SIM2_latest.csv.gz', 'CSVWithNames')
+SETTINGS format_csv_delimiter = ';'
+```
+
+- The soil constants come out of one query (median wilting point 0.177, median field capacity 0.329):
+
+```sql
+SELECT cell_id, simpleLinearRegression(wg_racine, swi) AS kb, -kb.2 / kb.1 AS wilting_point, (1 - kb.2) / kb.1 AS field_capacity
+FROM farmanach.sim2_daily GROUP BY cell_id HAVING kb.1 > 0
+```
+
+- If the Cloud service is late, a local server is a workable fallback: the binary is one 158 MB file from `https://builds.clickhouse.com/master/macos-aarch64/clickhouse`. Do not run the `curl https://clickhouse.com/ | sh` installer if you want to avoid changes to your home directory: it also installs a second tool under `~/.local/bin` and may edit your shell profile.
+
 ## Open-Meteo Previous Runs (archived forecasts)
 
 An honest backtest must feed Timestral the weather forecast that existed on the cutoff date, not the weather that happened. This is the only source we found that stores forecasts by lead time.

@@ -160,6 +160,8 @@ Value sets: `inputs` is `history` or `history+rain_fc`; `source` is `table`, `ag
 
 If `url()` is refused by the service, download each file and insert through `clickhouse-connect` in batches of 500,000 rows.
 
+The insert statement and the soil-constants query are validated on a local ClickHouse; copy them from `docs_and_plans/guides/data-sources.md`.
+
 ### Task A2: Cells, regions and soil constants
 
 **Files:** Create `src/farmanach/data/cells.py`, `sql/020_cells_soil.sql`, `tests/data/test_cells.py`, `tests/fixtures/grid_sample.csv`
