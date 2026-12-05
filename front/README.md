@@ -1,0 +1,41 @@
+# Farmanach: the grower's page
+
+React page for stream E (issue #7). It replays one day on the demo farm and shows the grower a dated irrigation decision with its probability, the agent's question, and the plan to approve.
+
+```bash
+cd front
+npm install
+npm run dev        # http://localhost:5173
+```
+
+No ClickHouse needed: the page reads `src/data/seed.json`, exported from `seed/*.jsonl`. After the seed changes:
+
+```bash
+python3 front/scripts/export_seed.py
+```
+
+## What is real and what is not
+
+- **Real, from the seed:** the 20 maize parcels (RPG 2023), the 4 SIM2 cells and their soil constants, the Timestral 28M forecasts (21 quantiles, 14 leads, 38 cutoff dates), the SIM2 values shown as "what really happened".
+- **Synthetic:** the reel (12 ha a day), as in the seed. The pixel map is schematic: every plot is drawn with an area proportional to its own and grouped by SIM2 cell ("secteur"), but shapes and positions are not the real ones. The layout is computed, so it follows whatever plots and cells the export contains.
+- **Decision:** `src/lib/forecast.ts` is a port of `farmanach.core` (`quantiles.prob_below`, `round.farm_decision`, `decision.decide`, `decision.crossing_date_range`, `probe.volumetric_to_swi`). It reproduces the seed's table decisions on all 38 dates (action, probability, watering day of every plot).
+- **Stand-in until stream D is wired:** when the grower types a probe reading, the page shifts that cell's quantiles by (reading − modelled SWI) and decides with no band, as `reading_sensitivity` does. The real path is `answer_ask`, which re-forecasts with Timestral. The page says so on screen. There is no trace link yet: `trace_id` is empty in the seed.
+
+## The page
+
+- **Header:** replayed date. 18 June 2025 (ask, chance 0.30) and 20 June 2025 (start, chance 0.50) are one click away; the other 36 dates are in the list.
+- **Decision:** start, wait or ask, with the chance against the 0.16 cost-loss ratio and the ±0.15 band.
+- **Mesure demandée:** the probe question for the hinge plot's cell, on a ruler that shows the reading that flips the decision.
+- **Parcelles:** the 20 plots in the reel's order, with area, soil water today, expected crossing date, risk before the reel arrives and watering day.
+- **Plan à valider:** the round by sector and day, approve or reject.
+- **Prévisions sur 14 jours:** per sector, the 10–90 % range, the chance of being below the trigger, the reel's passes, and a toggle for what really happened.
+- **LibreChat:** "Discuter avec l'agent" opens LibreChat in a side panel with the on-screen data as the prompt. Set `VITE_LIBRECHAT_URL` in `front/.env` (see `.env.example`); LibreChat must allow framing (`CSP_FRAME_ANCESTORS`, see <https://www.librechat.ai/docs/configuration/security_headers>).
+
+## Where to wire the agents
+
+| File | Replace with |
+|---|---|
+| `src/data/farm.ts` (`runOf`) | `forecasts` and `sim2_daily` read from ClickHouse |
+| `src/lib/forecast.ts` (`decide`) | rows of `decisions` for the run; `quantilesFor` with the forecast anchored by the ask |
+| `src/components/Asks.tsx` (`onAnswer`) | `answer_ask` |
+| `src/components/Outbox.tsx` (`onStatus`) | a re-inserted `outbox` row, and the Langfuse link from `trace_id` |
