@@ -35,7 +35,7 @@ If the page fails, record on `http://localhost:8000/`: the same three steps on o
 | 1:15 | Result: "Relevé demandé", 30 % against 16 %. Point at the Timestral line: "plus humide de 0,05 : 4 %, attendre". | "The rule alone says start. But if the soil is slightly wetter than the model thinks, the chance falls to 4 % and the answer becomes wait. So instead of guessing, the agents ask the grower for one reading on one plot." |
 | 1:25 | Type **0,20**, click **Envoyer le relevé**. First step: "Repart du relevé de la sonde". | "The reading becomes the soil state, Timestral forecasts again from it, and the agents decide again." |
 | 1:50 | Result: "Commencer l'arrosage, départ le 19 juin", 71 %. Point at the score chips, then click **Valider le plan**. | "Now it is 71 %: start tomorrow, with the order of the round. The scores under it go to Langfuse: references checked, same answer as the rule, a cent and a half of model cost, and, because this is a replay, confirmed by the rest of the season. Nothing leaves without the grower's approval." |
-| 2:05 | Click **Ouvrir la trace Langfuse**. Show the same steps as spans, the tokens, the scores. Then Datasets, `onset-episodes-v1`. | "The same steps, as a trace. The 38 replay dates are a Langfuse dataset with a scored experiment: the agents decided 32 dates, none wrong, and asked 6 times, one fewer than the plain rule with its undecided band." |
+| 2:05 | Click **Voir ces étapes dans Langfuse**. Show the same steps as spans, the tokens, the scores. Then Datasets, `onset-episodes-v1`. | "The same steps, as a trace. The 38 replay dates are a Langfuse dataset with a scored experiment: the agents decided 32 dates, none wrong, and asked 6 times, one fewer than the plain rule with its undecided band." |
 | 2:30 | `backtest-results.md`, the three season tables. | "Three seasons, every cell, 13 million stored forecasts, each season scored in five seconds of SQL. Held-out 2026: error 0.050 against 0.064 for persistence at seven days, and the decision is worth 0.56 of perfect foresight. The misses: at 14 days in 2026 that falls to 0.15, and in wet 2024 persistence beats Timestral at seven days in two regions." |
 | 2:50 | Back to the page, **20 June**: "Commencer l'arrosage samedi 21 juin". Tick "Montrer ce qui s'est réellement passé ensuite". | "Two days later no question is needed: start on the 21st. The soil really crossed the line on 28 June." |
 
@@ -61,4 +61,4 @@ If the page fails, record on `http://localhost:8000/`: the same three steps on o
 
 - Repository: `https://github.com/ihibti/almanach`
 - The video
-- The link to the Langfuse project, with access for the judges
+- The Langfuse project: `https://cloud.langfuse.com/project/cmxaesdir00yfad0eelk8bcg9` (the judges need to be invited to it, or the traces made public)

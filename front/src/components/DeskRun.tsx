@@ -210,6 +210,11 @@ export function DeskRun({ cutoff }: { cutoff: string }) {
           <summary>Comment les agents ont décidé, étape par étape</summary>
           <DeskSteps steps={steps} />
           <DeskScores scores={scores} action={result?.action} />
+          {result?.trace_url && (
+            <a className="btn desk-trace" href={result.trace_url} target="_blank" rel="noreferrer">
+              Voir ces étapes dans Langfuse
+            </a>
+          )}
         </details>
       )}
 

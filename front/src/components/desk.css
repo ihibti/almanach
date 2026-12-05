@@ -38,3 +38,4 @@
 .desk-tools li { display: grid; grid-template-columns: 96px 1fr; gap: 10px; align-items: baseline; }
 .tool-langfuse { color: var(--accent); }
 @media (max-width: 900px) { .desk-tools { grid-template-columns: 1fr; } }
+.desk-trace { display: inline-flex; align-items: center; height: 34px; margin-top: 12px; padding: 0 16px; text-decoration: none; }
