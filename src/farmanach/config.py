@@ -42,10 +42,10 @@ def settings(env: Mapping[str, str] | None = None) -> Settings:
         clickhouse_password=env.get("CLICKHOUSE_PASSWORD", ""),
         clickhouse_database=env.get("CLICKHOUSE_DATABASE", "farmanach"),
         mistral_api_key=env.get("MISTRAL_API_KEY", ""),
-        orchestrator_model=env.get("MISTRAL_ORCHESTRATOR_MODEL", ""),
-        subagent_model=env.get("MISTRAL_SUBAGENT_MODEL", ""),
+        orchestrator_model=env.get("MISTRAL_ORCHESTRATOR_MODEL") or "mistral-large-4-0",
+        subagent_model=env.get("MISTRAL_SUBAGENT_MODEL") or "mistral-medium-latest",
         langfuse_public_key=env.get("LANGFUSE_PUBLIC_KEY", ""),
         langfuse_secret_key=env.get("LANGFUSE_SECRET_KEY", ""),
-        langfuse_host=env.get("LANGFUSE_HOST", "https://cloud.langfuse.com"),
+        langfuse_host=env.get("LANGFUSE_HOST") or env.get("LANGFUSE_BASE_URL") or "https://cloud.langfuse.com",
         models_dir=env.get("TIMESTRAL_MODELS_DIR", "models"),
     )

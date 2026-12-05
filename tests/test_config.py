@@ -34,6 +34,17 @@ def test_database_defaults_to_farmanach():
     assert s.clickhouse_port == 8443
 
 
+def test_model_ids_default_to_the_ones_the_api_lists():
+    s = settings({})
+    assert (s.orchestrator_model, s.subagent_model) == ("mistral-large-4-0", "mistral-medium-latest")
+
+
+def test_langfuse_base_url_is_accepted_as_the_host():
+    assert settings({"LANGFUSE_BASE_URL": "https://eu.example.net"}).langfuse_host == "https://eu.example.net"
+    assert settings({"LANGFUSE_HOST": "https://a.example.net", "LANGFUSE_BASE_URL": "https://b.example.net"}).langfuse_host == "https://a.example.net"
+    assert settings({}).langfuse_host == "https://cloud.langfuse.com"
+
+
 def test_bad_port_names_the_variable():
     with pytest.raises(ValueError, match="CLICKHOUSE_PORT"):
         settings({"CLICKHOUSE_PORT": "https"})
