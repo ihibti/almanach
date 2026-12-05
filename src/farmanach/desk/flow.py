@@ -8,7 +8,6 @@ from dataclasses import dataclass, field
 from pydantic import BaseModel, ValidationError
 
 from farmanach.desk.llm import LLM
-from farmanach.desk.prices import cost_usd
 from farmanach.desk.roles import ROLES, system_prompt
 from farmanach.desk.trace import Tracer
 
@@ -92,7 +91,7 @@ def call(
                 handle.done(error="model call failed")
                 steps.append(Step(agent, model, {"problem": "model call failed"}, 0, 0, int((time.monotonic() - started) * 1000), False))
                 raise Escalation(agent, "model call failed") from error
-            cost = reply.cost_usd if reply.cost_usd is not None else cost_usd(model, reply.tokens_in, reply.tokens_out)
+            cost = reply.cost_usd
             try:
                 parsed = parse(agent, reply.text)
                 problem = (check(parsed) if check else None) or ""

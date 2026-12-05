@@ -13,7 +13,7 @@ MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions"
 RETRY_STATUS = (429, 500, 502, 503, 504)
 ORCHESTRATOR_EFFORT = "low"
 # shortcut: standard global prices and the medium alias as of 2026-12-05; refresh when Mistral changes either.
-PRICES = {"mistral-large-4-0": (0.7, 0.07, 2.1), "mistral-medium-latest": (1.5, 0.15, 7.5)}
+PRICES = {"mistral-large-4-0": (0.7, 0.07, 2.1), "mistral-medium-latest": (1.5, 0.15, 7.5), "mistral-small-latest": (0.15, 0.015, 0.6)}
 
 
 def estimate_cost(model: str, tokens_in: int, tokens_out: int, cached: int) -> float | None:

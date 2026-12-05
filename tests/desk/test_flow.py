@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from datetime import date, datetime
 
 import pytest
@@ -35,7 +36,7 @@ class FakeLLM:
         self.calls.append((agent, model))
         self.payloads[agent] = json.loads(messages[1]["content"])
         replies = self.replies[agent]
-        return Reply(replies.pop(0) if len(replies) > 1 else replies[0], 100, 20, 5)
+        return Reply(replies.pop(0) if len(replies) > 1 else replies[0], 100, 20, 5, estimate_cost(model, 100, 20, 0))
 
 
 def facts(within_band=False, rule_action="start", reading=None):
@@ -129,6 +130,15 @@ def test_model_timeout_escalates_to_review():
     outcome = deliberate(facts(), FailedLLM(), MODELS, NullTracer())
     assert (outcome.action, outcome.ask_kind, outcome.reason) == ("ask", "review", "model call failed for forecaster")
     assert outcome.steps[0].accepted is False
+
+
+def test_unknown_actual_cost_is_not_replaced_by_a_guess():
+    class UnknownCostLLM(FakeLLM):
+        def complete(self, model, messages):
+            reply = super().complete(model, messages)
+            return replace(reply, cost_usd=None)
+    outcome = deliberate(facts(), UnknownCostLLM(), {"orchestrator": "mistral-large-4-0", "subagent": "mistral-small-latest"}, NullTracer())
+    assert outcome.cost_usd is None
 
 
 def test_no_critic_mode_skips_the_critic_and_the_reading_check():
