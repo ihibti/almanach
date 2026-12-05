@@ -24,3 +24,4 @@ def test_team_choices_are_marked_unsourced():
     rb = load_runbook()
     assert rb.sources["band"] == "" and "not sourced" in rb.notes["band"]
     assert rb.sources["review_days"] == "" and "not sourced" in rb.notes["review_days"]
+    assert rb.reading_range_swi == 0.05 and "not sourced" in rb.notes["reading_range_swi"]

@@ -28,3 +28,8 @@ source = ""
 value = 3
 note = "Team choice, not sourced: days until the decision is looked at again after a wait."
 source = ""
+
+[reading_range_swi]
+value = 0.05
+note = "Team choice, not sourced: how far a probe reading may plausibly sit from the modelled soil index, used to test whether asking for a reading could change the action."
+source = ""

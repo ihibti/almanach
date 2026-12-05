@@ -14,6 +14,7 @@ class Runbook:
     pass_loss_eur_ha: float
     band: float
     review_days: int
+    reading_range_swi: float
     critical_window: str
     sources: dict[str, str]
     notes: dict[str, str]
@@ -38,6 +39,7 @@ def load_runbook(path: str | Path | None = None) -> Runbook:
         pass_loss_eur_ha=float(raw["pass_loss_eur_ha"]["value"]),
         band=float(raw["band"]["value"]),
         review_days=int(raw["review_days"]["value"]),
+        reading_range_swi=float(raw["reading_range_swi"]["value"]),
         critical_window=str(raw["critical_window"]["value"]),
         sources={key: entry.get("source", "") for key, entry in raw.items()},
         notes={key: entry.get("note", "") for key, entry in raw.items()},
