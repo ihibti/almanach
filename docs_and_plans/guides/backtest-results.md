@@ -80,6 +80,17 @@ Swept and scored once, after the method was fixed on 2025. 4,293,128 stored fore
 - The decision is worth less than in 2025: 0.56 of perfect foresight at 7 days against 0.78, and 0.15 at 14 days against 0.49. Two weeks ahead, the forecast alone is a weak basis for starting.
 - The range holds: coverage 0.80 to 0.87 by lead. It is too narrow in Hauts-de-France (0.73).
 
+## Season 2024 (a window nobody had looked at)
+
+Run once at 14:47 on the day, directly on the shared service, as a rehearsal of a holdout handed over at judging time: 31 dates, all 9,892 cells, same protocol. One date takes about 71 seconds end to end (read the history from ClickHouse, forecast on a laptop CPU, store the result); scoring the season takes a few seconds in SQL.
+
+| Lead (days) | Error, Timestral | Error, persistence | Coverage q10 to q90 | Onset cases | Onsets | Brier skill | Value, Timestral | Value, persistence |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 0.014 | 0.018 | 0.80 | 300,242 | 1,033 | 0.59 | 0.80 | 0.00 |
+| 3 | 0.036 | 0.041 | 0.76 | 300,242 | 2,840 | 0.55 | 0.78 | 0.00 |
+| 7 | 0.061 | 0.066 | 0.81 | 300,242 | 5,971 | 0.47 | 0.70 | 0.00 |
+| 14 | 0.080 | 0.089 | 0.89 | 300,242 | 10,902 | 0.36 | 0.56 | 0.00 |
+
 ## Decisions on the demo farm, season 2025
 
 The 38 replay dates of the demo farm (20 real maize parcels near Mont-de-Marsan, 28M forecasts), every second day from 1 May to 14 July 2025. Produced by `python -m farmanach.desk.experiment`; one row per date in `experiments/agents-2025/results.jsonl`, each with its Langfuse trace id.
