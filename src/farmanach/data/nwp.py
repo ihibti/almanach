@@ -107,7 +107,13 @@ def fetch(lat: float, lon: float, start: date, end: date, retries: int = 2) -> s
         "format": "csv",
     }
     for attempt in range(retries + 1):
-        response = httpx.get(URL, params=params, timeout=60)
+        try:
+            response = httpx.get(URL, params=params, timeout=60)
+        except httpx.TransportError:
+            if attempt < retries:  # the venue network drops TLS handshakes now and then
+                time.sleep(10)
+                continue
+            raise
         if response.status_code == 429 and attempt < retries:
             time.sleep(60)
             continue
@@ -140,13 +146,51 @@ def load_precipitation(cell_ids: Sequence[int], start: date, end: date) -> int:
     return total
 
 
+def demo_cells() -> list[int]:
+    return [json.loads(line)["cell_id"] for line in CELLS_FILE.read_text().splitlines() if line.strip()]
+
+
+def covariate_cells(n: int) -> list[int]:
+    """The demo farm's cells first, then a fixed hash sample of cells inside the region outlines.
+
+    The hash order is stable, so the sample is the same on every server and spread over France
+    roughly in proportion to each region's number of cells.
+    """
+    from farmanach.db import query_rows
+
+    first = demo_cells()
+    rest = query_rows(
+        "SELECT cell_id FROM farmanach.cells FINAL WHERE region != '' AND cell_id NOT IN {ids:Array(UInt32)} "
+        "ORDER BY cityHash64(cell_id) LIMIT {n:UInt32}",
+        {"ids": first, "n": max(n - len(first), 0)},
+    )
+    return (first + [int(row["cell_id"]) for row in rest])[:n]
+
+
+def loaded_cells(cell_ids: Sequence[int], start: date, end: date) -> set[int]:
+    """Cells that already hold every lead for every day of the range, so a rerun after a 429 skips them."""
+    from farmanach.db import query_rows
+
+    expected = ((end - start).days + 1) * (MAX_LEAD + 1)
+    rows = query_rows(
+        "SELECT cell_id FROM farmanach.nwp_previous_runs FINAL WHERE variable = {v:String} "
+        "AND cell_id IN {ids:Array(UInt32)} AND valid_date BETWEEN {s:Date} AND {e:Date} "
+        "GROUP BY cell_id HAVING count() >= {x:UInt32}",
+        {"v": VARIABLE, "ids": list(cell_ids), "s": start, "e": end, "x": expected},
+    )
+    return {int(row["cell_id"]) for row in rows}
+
+
 def main() -> None:
+    """python -m farmanach.data.nwp [start] [end] [number of cells, default: the demo farm's cells]"""
     import sys
 
     start = date.fromisoformat(sys.argv[1]) if len(sys.argv) > 1 else date(2025, 5, 1)
     end = date.fromisoformat(sys.argv[2]) if len(sys.argv) > 2 else date(2025, 7, 31)
-    cells = [json.loads(line)["cell_id"] for line in CELLS_FILE.read_text().splitlines() if line.strip()]
-    print(load_precipitation(cells, start, end))
+    cells = covariate_cells(int(sys.argv[3])) if len(sys.argv) > 3 else demo_cells()
+    todo = [cell for cell in cells if cell not in loaded_cells(cells, start, end)]
+    print(f"{len(cells)} cells, {len(cells) - len(todo)} already loaded, {len(todo)} to fetch", flush=True)
+    print(load_precipitation(todo, start, end))
 
 
 if __name__ == "__main__":
