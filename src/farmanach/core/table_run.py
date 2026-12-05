@@ -97,14 +97,18 @@ def read_probabilities(cell_ids: Sequence[int], cutoff: date, model_size: str, i
     return by_cell, sorted({row["forecast_run"] for row in rows})
 
 
-def run_table(farm_id: str, cutoff: date, model_size: str = "5M", inputs: str = "history") -> str:
+def table_decision_rows(farm_id: str, cutoff: date, model_size: str, inputs: str, run_id: str) -> list[dict]:
     runbook = load_runbook()
     reel, plots = read_farm(farm_id)
     p_by_cell, forecast_runs = read_probabilities(sorted({plot["cell_id"] for plot in plots}), cutoff, model_size, inputs)
     decision = farm_decision(plot_forecasts(plots, p_by_cell), reel, runbook.cost_loss_ratio, runbook.band, runbook.review_days)
-    run_id = f"table-{model_size}-{cutoff.isoformat()}-{uuid.uuid4().hex[:8]}"
     note = {"model_size": model_size, "inputs": inputs, "forecast_runs": forecast_runs, "reel_ha_per_day": reel, "band": runbook.band, "review_days": runbook.review_days, "trigger_swi": runbook.trigger_swi}
-    insert_rows("decisions", table_rows(run_id, farm_id, cutoff, decision, runbook.cost_loss_ratio, note))
+    return table_rows(run_id, farm_id, cutoff, decision, runbook.cost_loss_ratio, note)
+
+
+def run_table(farm_id: str, cutoff: date, model_size: str = "5M", inputs: str = "history") -> str:
+    run_id = f"table-{model_size}-{cutoff.isoformat()}-{uuid.uuid4().hex[:8]}"
+    insert_rows("decisions", table_decision_rows(farm_id, cutoff, model_size, inputs, run_id))
     return run_id
 
 

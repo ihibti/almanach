@@ -9,16 +9,18 @@ Real rows for one demo farm, so the agents and the page can be built before the 
 | `cells.jsonl` | 4 | The SIM2 cells those parcels fall in, with soil constants fitted on the last 365 days. |
 | `sim2_daily.jsonl` | 5,736 | Météo-France SIM2 for those cells, 2023-01-01 to 2026-12-04. |
 | `forecasts.jsonl` | 4,256 | Timestral 5M and 28M, history only, every second day from 2025-05-01 to 2025-07-14, 14 leads. `run_id` starts with `seed-`. |
+| `decisions.jsonl` | 760 | The table rule on the 28M forecasts for each of those 38 dates, one row per plot (`source = 'table'`): 18 wait, 7 ask, 13 start. |
 
 ## Load it
 
-Into the ClickHouse your `.env` points at, after the schema is applied:
+Into the ClickHouse your `.env` points at, after `sql/001_schema.sql` and `sql/130_decisions_watered_on.sql` are applied:
 
 ```
 uv run python -m farmanach.seed
 ```
 
 It does nothing if seed rows are already there; `--force` loads them again.
+The SIM2 rows are skipped when `sim2_daily` already holds data, so the seed never duplicates the national load.
 
 Into a local ClickHouse binary without a server, one table at a time:
 
