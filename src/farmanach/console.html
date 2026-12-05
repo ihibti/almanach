@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Farmanach desk</title>
+<style>
+  :root { --ink: #1c2321; --muted: #5d6b66; --line: #d9e0dc; --paper: #f6f4ee; --card: #ffffff; --start: #1f6f43; --wait: #6b5b2a; --ask: #a4501b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 system-ui, sans-serif; color: var(--ink); background: var(--paper); }
+  main { max-width: 860px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  p { margin: 0 0 10px; }
+  .sub { color: var(--muted); margin-bottom: 22px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin-bottom: 16px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  select, input, button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+  button { cursor: pointer; background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.quiet { background: #fff; color: var(--ink); }
+  button:disabled { opacity: .5; cursor: wait; }
+  .badge { display: inline-block; padding: 4px 14px; border-radius: 999px; color: #fff; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+  .start { background: var(--start); } .wait { background: var(--wait); } .ask { background: var(--ask); }
+  .facts { color: var(--muted); font-size: 14px; }
+  .message { border-left: 4px solid var(--line); padding: 6px 0 6px 14px; margin: 12px 0; }
+  .error { color: #a1241b; font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  a { color: var(--start); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Farmanach desk</h1>
+  <p class="sub">When to start irrigating maize: replay of one farm near Mont-de-Marsan, season 2025.</p>
+
+  <section class="card">
+    <h2>1. Run the desk for a date</h2>
+    <div class="row">
+      <select id="date" aria-label="Date"></select>
+      <button id="run">Run the agents</button>
+      <span id="status" class="facts" role="status"></span>
+    </div>
+  </section>
+
+  <section class="card" id="result" hidden>
+    <h2>2. Decision</h2>
+    <p><span id="action" class="badge"></span> <span id="start" class="facts"></span></p>
+    <p id="reason"></p>
+    <p class="facts" id="hinge"></p>
+    <div class="message"><strong id="title"></strong><div id="message"></div></div>
+    <p class="facts" id="compare"></p>
+    <p><a id="trace" target="_blank" rel="noopener">Open the trace of this run in Langfuse</a></p>
+
+    <div id="askbox" hidden>
+      <h2>3. Answer with a probe reading</h2>
+      <div class="row">
+        <input id="reading" inputmode="decimal" placeholder="e.g. 0.20" aria-label="Probe reading, fraction of volume" size="10">
+        <button id="answer">Send the reading</button>
+      </div>
+      <p class="error" id="askerror" role="alert"></p>
+    </div>
+
+    <div id="orderbox" hidden>
+      <h2>3. Work order</h2>
+      <div class="row">
+        <button id="approve">Approve</button>
+        <button id="reject" class="quiet">Reject</button>
+        <span id="orderstatus" class="facts" role="status"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>How good is the forecast</h2>
+    <p class="facts">Timestral against persistence on all 9,892 cells of France, season <span id="season"></span>. Error in soil wetness index; value 1 is perfect foresight.</p>
+    <table id="scores"><thead><tr><th>Days ahead</th><th>Error, Timestral</th><th>Error, persistence</th><th>Value, Timestral</th><th>Value, persistence</th></tr></thead><tbody></tbody></table>
+  </section>
+</main>
+<script>
+const FARM = "demo-mont-de-marsan";
+const el = (id) => document.getElementById(id);
+let current = null;
+
+async function call(path, body) {
+  const response = await fetch(path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : undefined);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : `request failed (${response.status})`);
+  return data;
+}
+
+function show(result) {
+  current = result;
+  el("result").hidden = false;
+  el("action").textContent = result.action;
+  el("action").className = `badge ${result.action}`;
+  el("start").textContent = result.start_date ? `round starts on ${result.start_date}` : "";
+  el("reason").textContent = result.reason || "";
+  el("hinge").textContent = result.hinge_factor ? `Turns on: ${result.hinge_factor}` : "";
+  el("title").textContent = result.title || "";
+  el("message").textContent = result.message || "";
+  el("compare").textContent = `Cost-loss rule alone: ${result.rule_action}. Table with the undecided band: ${result.table_action}.`;
+  el("trace").href = result.trace_url || "#";
+  el("trace").hidden = !result.trace_url;
+  el("askbox").hidden = !result.ask_id;
+  el("orderbox").hidden = !result.outbox_id;
+  el("askerror").textContent = "";
+  el("orderstatus").textContent = "";
+  el("approve").disabled = el("reject").disabled = false;
+}
+
+async function busy(button, label, work) {
+  const text = button.textContent;
+  button.disabled = true;
+  el("status").textContent = label;
+  try { await work(); el("status").textContent = ""; }
+  catch (error) { el("status").textContent = ""; throw error; }
+  finally { button.disabled = false; button.textContent = text; }
+}
+
+el("run").addEventListener("click", () => busy(el("run"), "The agents are working, about 30 seconds…", async () => {
+  show(await call("/api/runs", { farm_id: FARM, cutoff: el("date").value }));
+}).catch((error) => { el("status").textContent = error.message; }));
+
+el("answer").addEventListener("click", () => {
+  const value = Number(el("reading").value.replace(",", "."));
+  if (!el("reading").value.trim() || Number.isNaN(value)) { el("askerror").textContent = "Type the reading as a number, for example 0.20."; return; }
+  el("askerror").textContent = "";
+  busy(el("answer"), "Forecasting again with the reading, about 30 seconds…", async () => {
+    show(await call(`/api/asks/${current.ask_id}/answer`, { value }));
+  }).catch((error) => { el("askerror").textContent = error.message; });
+});
+
+async function decide(status) {
+  try {
+    el("approve").disabled = el("reject").disabled = true;
+    const done = await call(`/api/outbox/${current.outbox_id}`, { status, decided_by: "grower" });
+    el("orderstatus").textContent = `Work order ${done.status}.`;
+  } catch (error) { el("orderstatus").textContent = error.message; }
+}
+el("approve").addEventListener("click", () => decide("approved"));
+el("reject").addEventListener("click", () => decide("rejected"));
+
+(async () => {
+  try {
+    const snapshot = await call(`/api/snapshot?farm_id=${FARM}`);
+    for (const day of snapshot.dates) {
+      const option = document.createElement("option");
+      option.value = option.textContent = day;
+      el("date").append(option);
+    }
+    el("date").value = snapshot.dates.includes("2025-06-18") ? "2025-06-18" : snapshot.dates[0];
+  } catch (error) { el("status").textContent = `Could not load the dates: ${error.message}`; }
+  try {
+    const season = 2026;
+    el("season").textContent = `${season} (held out)`;
+    const rows = await call(`/api/backtest?season=${season}`);
+    const body = el("scores").querySelector("tbody");
+    for (const lead of [1, 3, 7, 14]) {
+      const model = rows.find((row) => row.lead_day === lead && row.method === "timestral");
+      const base = rows.find((row) => row.lead_day === lead && row.method === "persistence");
+      if (!model || !base) continue;
+      const line = document.createElement("tr");
+      for (const text of [lead, model.mae.toFixed(3), base.mae.toFixed(3), model.value.toFixed(2), base.value.toFixed(2)]) {
+        const cell = document.createElement("td");
+        cell.textContent = text;
+        line.append(cell);
+      }
+      body.append(line);
+    }
+  } catch (error) { el("season").textContent = "(scores unavailable)"; }
+})();
+</script>
+</body>
+</html>

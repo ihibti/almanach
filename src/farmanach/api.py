@@ -3,9 +3,11 @@ from __future__ import annotations
 import uuid
 from dataclasses import asdict
 from datetime import date, datetime, timezone
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from farmanach.config import settings
@@ -59,6 +61,11 @@ def agent_entry(module: str, name: str):
         return getattr(__import__(module, fromlist=[name]), name)
     except (ImportError, AttributeError):
         return getattr(desk_run, name)
+
+
+@app.get("/", response_class=HTMLResponse)
+def console() -> str:
+    return (Path(__file__).parent / "console.html").read_text(encoding="utf-8")
 
 
 @app.get("/api/health")

@@ -45,6 +45,8 @@ uv run uvicorn farmanach.api:app --port 8000
 uv run farmanach clear-inbox --farm demo-mont-de-marsan
 ```
 
+With the API running, `http://localhost:8000/` is a one-file demo page (`src/farmanach/console.html`): pick a date, run the agents, answer an ask with a reading, approve the work order, open the trace. It is the fallback if the React page under `front/` is not wired to the API.
+
 The API routes are listed in `src/farmanach/api.py`: `POST /api/runs`, `POST /api/asks/{ask_id}/answer`, `POST /api/outbox/{item_id}`, `GET /api/asks`, `GET /api/outbox`, `GET /api/snapshot`, `GET /api/sensitivity`, `POST /api/reading`, `GET /api/backtest`.
 
 A run takes 25 to 35 seconds; most of it is the Mistral Large 4 call.
