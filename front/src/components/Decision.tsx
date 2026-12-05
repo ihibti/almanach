@@ -1,18 +1,28 @@
+import { AnimatePresence, motion } from 'motion/react'
 import { FARM, PLOTS, RULE, dayMonth, longDay, runOf } from '../data/farm'
 import { AddButton } from './AddButton'
 import { UiIcon } from './Sprite'
 import { chances, crossing, decide, pct, roundCost, totalArea, type Answers } from '../lib/forecast'
+import { useTween } from '../lib/hooks'
+import { panelSpring } from '../lib/motion'
+import { HI, LO, ONE_IN_TEN, riskX, zones } from '../lib/scale'
 
 export function DecisionCard({ cutoff, answers, onAsk, onShare, added }: { cutoff: string; answers: Answers; onAsk: (question: string) => void; onShare: () => void; added: boolean }) {
   const d = decide(cutoff, answers)
   const settled = answers.probe !== undefined
-  const lo = Math.max(0.01, RULE.ratio - RULE.band)
-  const hi = RULE.ratio + RULE.band
   const cross = crossing(chances(cutoff, d.hingeSector, answers))
   const obs = runOf(cutoff)[d.hingeSector.id].obs
-  // L'échelle s'arrête à 60 % pour donner de la place à la zone de décision.
-  const x = (v: number) => `${Math.min(100, (v / 0.6) * 100)}%`
+  const margin = Math.round((obs - RULE.trigger) * 100)
   const area = totalArea()
+  const shown = useTween(d.probability, 500)
+  const zs = zones(settled)
+  const note = settled
+    ? `Relevé reçu : on arrose dès ${pct(RULE.ratio)} de risque, sinon on attend.`
+    : d.action === 'ask'
+      ? `Entre ${pct(LO)} et ${pct(HI)}, la prévision seule ne suffit pas : un relevé de sonde tranche.`
+      : d.action === 'start'
+        ? `À ${pct(HI)} ou plus, on arrose sans attendre de relevé.`
+        : `À ${pct(LO)} ou moins, aucune parcelle ne risque de manquer d’eau avant le passage.`
 
   return (
     <section className={`decision decision-${d.action}`} aria-labelledby="dec-title">
@@ -22,72 +32,89 @@ export function DecisionCard({ cutoff, answers, onAsk, onShare, added }: { cutof
         {d.action === 'wait' && <span className="tag tag-gray">On attend</span>}
         {d.action === 'ask' && <span className="tag tag-blue">Relevé attendu</span>}
       </p>
-      <h1 id="dec-title">
-        {d.action === 'start' && (
-          <>
-            Commencer l’arrosage <em>{longDay(cutoff, 1)}</em>
-          </>
-        )}
-        {d.action === 'wait' && (
-          <>
-            Attendre, revoir <em>{longDay(cutoff, RULE.reviewDays)}</em>
-          </>
-        )}
-        {d.action === 'ask' && 'Un relevé de sonde avant de décider'}
-      </h1>
-      <p className="doc-lead">
-        {d.action === 'ask' && 'La prévision seule ne tranche pas. Le relevé dit s’il faut commencer à arroser demain ou attendre.'}
-        {d.action === 'start' &&
-          `Arroser toutes les parcelles prend ${d.duration} jours : il faut commencer maintenant pour que la dernière parcelle soit arrosée avant de manquer d’eau.`}
-        {d.action === 'wait' && 'Aucune parcelle ne devrait manquer d’eau avant la fin d’un tour.'}
-      </p>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div key={`${cutoff}-${d.action}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
+          <h1 id="dec-title">
+            {d.action === 'start' && (
+              <>
+                Commencer l’arrosage <em>{longDay(cutoff, 1)}</em>
+              </>
+            )}
+            {d.action === 'wait' && (
+              <>
+                Attendre, revoir <em>{longDay(cutoff, RULE.reviewDays)}</em>
+              </>
+            )}
+            {d.action === 'ask' && 'Un relevé de sonde avant de décider'}
+          </h1>
+          <p className="doc-lead">
+            {d.action === 'ask' && 'La prévision seule ne tranche pas. Le relevé dit s’il faut commencer à arroser demain ou attendre.'}
+            {d.action === 'start' &&
+              `Arroser toutes les parcelles prend ${d.duration} jours : il faut commencer maintenant pour que la dernière parcelle soit arrosée avant de manquer d’eau.`}
+            {d.action === 'wait' && 'Aucune parcelle ne devrait manquer d’eau avant la fin d’un tour.'}
+          </p>
+        </motion.div>
+      </AnimatePresence>
 
       <div className="risk">
         <p className="risk-num">
-          <b>{pct(d.probability)}</b>
+          <b>{pct(shown)}</b>
           <span>
-            de chances que la parcelle la plus exposée ({d.hingeSector.name.toLowerCase()}) manque d’eau avant le passage de l’enrouleur
+            de risque que la parcelle la plus exposée ({d.hingeSector.name.toLowerCase()}) manque d’eau avant le passage de l’enrouleur
           </span>
         </p>
-        <div className="scale" aria-hidden="true">
-          {!settled && <span className="scale-band" style={{ left: x(lo), width: `calc(${x(hi)} - ${x(lo)})` }} />}
-          <span className="scale-tick" style={{ left: x(RULE.ratio) }} />
-          <span className="scale-mark" style={{ left: x(d.probability) }} />
+        <div className="gauge" role="img" aria-label={`${pct(d.probability)} de risque. ${zs.map((z) => `${z.label} : ${z.range}`).join(', ')}.`}>
+          <div className="gauge-track">
+            {zs.map((z) => (
+              <span key={z.key} className={`gauge-zone z-${z.key}${z.key === d.action ? ' is-on' : ''}`} style={{ width: `${z.width}%` }} />
+            ))}
+            {!settled && (
+              <span className="gauge-tick" style={{ left: `${riskX(RULE.ratio)}%` }} title="Seuil de rentabilité : un passage coûte 40 €/ha et protège 250 €/ha">
+                <small>{pct(RULE.ratio)}</small>
+              </span>
+            )}
+            <motion.span className="gauge-needle" initial={false} animate={{ left: `${riskX(d.probability, settled)}%` }} transition={panelSpring} />
+          </div>
+          <div className="gauge-labels">
+            {zs.map((z) => (
+              <span key={z.key} className={`z-${z.key}${z.key === d.action ? ' is-on' : ''}`} style={{ width: `${z.width}%` }}>
+                <b>{z.label}</b>
+                <small>{z.range}</small>
+              </span>
+            ))}
+          </div>
         </div>
-        <div className="scale-legend" aria-hidden="true">
-          <span>On attend</span>
-          <span style={{ left: x(RULE.ratio) }} className="scale-at">
-            16 %
-          </span>
-          <span>On arrose</span>
-        </div>
-        <p className="risk-note">
-          {settled
-            ? 'Avec le relevé, la décision se prend directement au seuil de 16 %.'
-            : `Dans la zone bleue, de ${pct(lo)} à ${pct(hi)}, l’agent demande une mesure avant de trancher.`}
-        </p>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.p key={note} className="risk-note" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18 }}>
+            {note}
+          </motion.p>
+        </AnimatePresence>
       </div>
 
       <dl className="stats">
         <div>
           <dt>Eau dans le sol</dt>
           <dd>{pct(obs)}</dd>
-          <dd className="stat-sub">seuil à 45 %</dd>
+          <dd className="stat-sub">
+            {d.hingeSector.name.toLowerCase()}, {margin >= 0 ? `${margin} points au-dessus` : `${-margin} points sous`} du seuil de 45 %
+          </dd>
         </div>
         <div>
-          <dt>Seuil atteint</dt>
-          <dd>{cross.median ? dayMonth(cutoff, cross.median) : 'après 14 j'}</dd>
-          <dd className="stat-sub">{cross.earliest ? `au plus tôt le ${dayMonth(cutoff, cross.earliest)}` : 'aucun risque en vue'}</dd>
+          <dt>Passage sous 45 %</dt>
+          <dd>{cross.median ? `vers le ${dayMonth(cutoff, cross.median)}` : 'pas avant 14 j'}</dd>
+          <dd className="stat-sub">{cross.earliest ? `${ONE_IN_TEN} dès le ${dayMonth(cutoff, cross.earliest)}` : 'aucun risque dans les 14 jours'}</dd>
         </div>
         <div>
           <dt>Coût du tour</dt>
           <dd>{roundCost().toLocaleString('fr-FR')} €</dd>
-          <dd className="stat-sub">40 €/ha pour {RULE.passMm} mm</dd>
+          <dd className="stat-sub">
+            {RULE.passCost} €/ha pour {RULE.passMm} mm, sur {area.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} ha
+          </dd>
         </div>
         <div>
           <dt>Durée du tour</dt>
           <dd>{d.duration} jours</dd>
-          <dd className="stat-sub">{FARM.reel} ha par jour</dd>
+          <dd className="stat-sub">l’enrouleur arrose {FARM.reel} ha par jour</dd>
         </div>
       </dl>
 

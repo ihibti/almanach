@@ -154,12 +154,18 @@ function AskForm({
       <div className="ruler" aria-hidden="true">
         <div className="ruler-bar">
           <span className={`ruler-zone ${im.hot === 'low' ? 'is-hot' : ''} ${side === 'low' ? 'is-on' : ''}`} style={{ width: pos(im.limit) }}>
-            {im.low.label}
+            <b>{im.low.label}</b>
+            <small>{im.low.when}</small>
           </span>
           <span className={`ruler-zone ${im.hot === 'high' ? 'is-hot' : ''} ${side === 'high' ? 'is-on' : ''}`} style={{ flex: 1 }}>
-            {im.high.label}
+            <b>{im.high.label}</b>
+            <small>{im.high.when.replace('Plus de', 'plus de')}</small>
           </span>
-          {im.expected !== undefined && <i className="ruler-exp" style={{ left: pos(im.expected) }} />}
+          {im.expected !== undefined && (
+            <i className="ruler-exp" style={{ left: pos(im.expected) }}>
+              <small>modèle ≈ {fr(im.expected, 1)} %</small>
+            </i>
+          )}
           {typed !== undefined && <i className="ruler-dot" style={{ left: pos(typed) }} />}
         </div>
         <div className="ruler-ticks">
@@ -167,7 +173,7 @@ function AskForm({
             {fr(im.min)} {ask.unit === '%' ? '%' : ''}
           </span>
           <span className="ruler-at" style={{ left: pos(im.limit) }}>
-            {fr(im.limit)} {ask.unit === '%' ? '%' : ''}
+            {fr(im.limit, 1)} {ask.unit === '%' ? '%' : ''}
           </span>
           <span>
             {fr(im.max)} {ask.unit === '%' ? '%' : ''}
@@ -178,7 +184,7 @@ function AskForm({
         {side
           ? im[side].then
           : im.expected !== undefined
-            ? `Le trait fin marque ce que le modèle estime aujourd’hui : environ ${fr(im.expected, 1)} %.`
+            ? `Lisez la sonde et tapez la valeur : la barre montre aussitôt de quel côté elle tombe. Le modèle estime environ ${fr(im.expected, 1)} %, tout près de la limite : c’est pour ça que la mesure compte.`
             : 'Tapez votre comptage pour voir de quel côté il tombe.'}
       </p>
       {links}

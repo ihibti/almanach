@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import farmanachLogo from './assets/farmanach-logo.png'
 import { Asks } from './components/Asks'
 import { ChatDrawer } from './components/ChatDrawer'
@@ -9,10 +10,12 @@ import { NationalMap } from './components/NationalMap'
 import { Forecast } from './components/Forecast'
 import { Outbox, planText } from './components/Outbox'
 import { Parcels } from './components/Parcels'
+import { SectorList } from './components/SectorList'
 import { UiIcon } from './components/Sprite'
 import { DATES, DEMO_DATES, FARM, HORIZON, PLOTS, SECTORS, dayMonth, longDay, yearOf } from './data/farm'
 import { baseDecision, decide, fr, pct, totalArea, type Answers } from './lib/forecast'
 import { useReducedMotion, useTicker } from './lib/hooks'
+import { panelSpring, popSpring } from './lib/motion'
 import { attachDecision, attachParcel, exampleQuestions, topicFor, isReachable, type Attachment, type ChatTopic } from './lib/librechat'
 import { mapView, type MapView, type Status } from './lib/view'
 
@@ -213,6 +216,7 @@ export default function App() {
             </div>
             <FarmMap frame={frame} view={view} selected={sector} onSelect={setSector} reduced={reduced} />
             <p className="story" aria-live="polite">{story(view)}</p>
+            <SectorList cutoff={cutoff} day={day} answers={answers} view={view} selected={sector} onSelect={setSector} />
           </section>
         </div>
 
@@ -248,37 +252,59 @@ export default function App() {
         </p>
       </main>
 
-      {attachments.length > 0 && !chat.open && (
-        <div className="pick-bar" role="region" aria-label="Données sélectionnées pour l’agent">
-          <p>
-            <b>
-              {attachments.length} donnée{attachments.length > 1 ? 's' : ''} sélectionnée{attachments.length > 1 ? 's' : ''}
-            </b>
-            <span>{attachments.map((a) => a.label).join(', ')}</span>
-          </p>
-          <button type="button" className="btn btn-go" onClick={() => setChat((c) => ({ ...c, open: true }))}>
-            <UiIcon name="chat" size={14} />
-            Poser ma question à l’agent
-          </button>
-          <button type="button" className="btn" onClick={() => setAttachments([])}>
-            Tout désélectionner
-          </button>
-        </div>
-      )}
+      <AnimatePresence>
+        {attachments.length > 0 && !chat.open && (
+          <motion.div
+            key="pick-bar"
+            className="pick-bar"
+            role="region"
+            aria-label="Données sélectionnées pour l’agent"
+            initial={{ opacity: 0, y: 24, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 24, scale: 0.98, transition: { duration: 0.16 } }}
+            transition={panelSpring}
+          >
+            <p>
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.b key={attachments.length} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={popSpring}>
+                  {attachments.length} donnée{attachments.length > 1 ? 's' : ''} sélectionnée{attachments.length > 1 ? 's' : ''}
+                </motion.b>
+              </AnimatePresence>
+              <span>{attachments.map((a) => a.label).join(', ')}</span>
+            </p>
+            <motion.button type="button" className="btn btn-go" onClick={() => setChat((c) => ({ ...c, open: true }))} whileTap={{ scale: 0.96 }}>
+              <UiIcon name="chat" size={14} />
+              Poser ma question à l’agent
+            </motion.button>
+            <motion.button type="button" className="btn" onClick={() => setAttachments([])} whileTap={{ scale: 0.96 }}>
+              Tout désélectionner
+            </motion.button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {!chat.open && (
-        <button
-          type="button"
-          className="launcher"
-          onClick={() => setChat((c) => ({ ...c, open: true }))}
-          title={link === 'up' ? 'Ouvrir le chat avec l’agent' : link === 'down' ? 'LibreChat ne répond pas' : 'Connexion à LibreChat…'}
-        >
-          <i className={`dot dot-${link}`} aria-hidden="true" />
-          <UiIcon name="chat" size={18} />
-          <span>Demander à l’agent</span>
-          <kbd>/</kbd>
-        </button>
-      )}
+      <AnimatePresence>
+        {!chat.open && (
+          <motion.button
+            key="launcher"
+            type="button"
+            className="launcher"
+            onClick={() => setChat((c) => ({ ...c, open: true }))}
+            title={link === 'up' ? 'Ouvrir le chat avec l’agent' : link === 'down' ? 'LibreChat ne répond pas' : 'Connexion à LibreChat…'}
+            style={{ originX: 1, originY: 1 }}
+            initial={{ opacity: 0, scale: 0.6, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0, transition: { ...popSpring, delay: 0.08 } }}
+            exit={{ opacity: 0, scale: 0.6, y: 8, transition: { duration: 0.12 } }}
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.95 }}
+          >
+            <i className={`dot dot-${link}`} aria-hidden="true" />
+            <UiIcon name="chat" size={18} />
+            <span>Demander à l’agent</span>
+            <kbd>/</kbd>
+          </motion.button>
+        )}
+      </AnimatePresence>
 
       <ChatDrawer
         open={chat.open}
@@ -297,7 +323,6 @@ export default function App() {
         onWidth={setChatWidth}
         onRetry={checkLink}
         onClose={closeChat}
-        onNew={() => openChat(null)}
       />
     </div>
   )

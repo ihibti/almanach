@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { HORIZON, RULE, SECTORS, longDay, runOf, shortDay, yearOf } from '../data/farm'
 import { askedSector, chances, crossing, decide, fr, pct, quantilesFor, sectorById, type Answers } from '../lib/forecast'
 import { attachDay, attachSector, type Attachment } from '../lib/librechat'
+import { ONE_IN_TEN, riskX, zoneOf } from '../lib/scale'
 import { AddButton } from './AddButton'
 import { UiIcon } from './Sprite'
 
@@ -36,8 +37,7 @@ export function Forecast({ cutoff, day, sector: sectorId, answers, approved, onD
   const decision = decide(cutoff, answers)
   const counts = LEADS.map((i) => sector.plots.filter((pl) => decision.watered[pl.id] === i + 1).length)
   const cross = crossing(p)
-  const lo = Math.max(0.01, RULE.ratio - RULE.band)
-  const hi = RULE.ratio + RULE.band
+  const settled = answers.probe !== undefined
   const sel = (i: number) => (i === day ? ' is-sel' : '')
   const draft = decision.action !== 'start'
   const sectorItem = attachSector(cutoff, sector, answers)
@@ -60,6 +60,10 @@ export function Forecast({ cutoff, day, sector: sectorId, answers, approved, onD
           ))}
         </div>
       </div>
+
+      <p className="fc-intro">
+        Pour chaque jour : l’eau que le sol du {sector.name.toLowerCase()} devrait contenir, et le risque qu’elle passe sous le seuil d’irrigation de 45 %.
+      </p>
 
       <div className="share-bar">
         <p>Cochez les jours à envoyer à l’agent. Cliquez une date pour la voir sur le plan.</p>
@@ -87,7 +91,7 @@ export function Forecast({ cutoff, day, sector: sectorId, answers, approved, onD
         <div className="fgrid frow">
           <span className="flabel">
             <b>Eau disponible</b>
-            <small>Irriguer sous 45 %</small>
+            <small>Barre : 8 chances sur 10. Pointillés : seuil 45 %</small>
           </span>
           {LEADS.map((i) => {
             const q = now.q[i]
@@ -123,11 +127,12 @@ export function Forecast({ cutoff, day, sector: sectorId, answers, approved, onD
 
         <div className="fgrid frow frow-chance">
           <span className="flabel">
-            <b>Chances d’être sous le seuil</b>
-            <small>Seuil de décision : 16 %</small>
+            <b>Risque d’être sous 45 %</b>
+            <small>Pointillés : seuil de rentabilité, 16 %</small>
           </span>
           {LEADS.map((i) => {
-            const k = p[i] >= hi ? 'risk' : p[i] > lo ? 'unsure' : 'safe'
+            const z = zoneOf(p[i], settled)
+            const k = z === 'start' ? 'risk' : z === 'ask' ? 'unsure' : 'safe'
             return (
               <button
                 key={i}
@@ -139,8 +144,8 @@ export function Forecast({ cutoff, day, sector: sectorId, answers, approved, onD
               >
                 <span className="fval">{p[i] < 0.01 ? '<1 %' : pct(p[i])}</span>
                 <span className="ctrack">
-                  <i className="cratio" style={{ bottom: `${RULE.ratio * 100}%` }} />
-                  <span className="cbar" style={{ height: `${Math.max(2, p[i] * 100)}%` }} />
+                  <i className="cratio" style={{ bottom: `${riskX(RULE.ratio, settled)}%` }} />
+                  <span className="cbar" style={{ height: `${Math.max(2, riskX(p[i], settled))}%` }} />
                 </span>
               </button>
             )
@@ -149,7 +154,7 @@ export function Forecast({ cutoff, day, sector: sectorId, answers, approved, onD
 
         <div className="fgrid frow-round">
           <span className="flabel">
-            <b>Passage de l’enrouleur</b>
+            <b>Parcelles arrosées</b>
             <small>{draft ? 'Si l’arrosage commençait demain' : approved ? 'Plan validé' : 'Proposé, à valider'}</small>
           </span>
           {LEADS.map((i) => (
@@ -167,7 +172,7 @@ export function Forecast({ cutoff, day, sector: sectorId, answers, approved, onD
           {cross.median
             ? `Le ${sector.name.toLowerCase()} passe sous le seuil vers le ${longDay(cutoff, cross.median)}`
             : `Le ${sector.name.toLowerCase()} ne devrait pas passer sous le seuil dans les 14 jours`}
-          {cross.earliest && cross.median && cross.earliest < cross.median ? `, au plus tôt le ${longDay(cutoff, cross.earliest)}.` : '.'}{' '}
+          {cross.earliest && (!cross.median || cross.earliest < cross.median) ? ` (${ONE_IN_TEN} dès le ${longDay(cutoff, cross.earliest)}).` : '.'}{' '}
           <button type="button" className="text-btn chat-link" onClick={() => onAsk('Quand faut-il irriguer ce secteur, et avec quelle certitude ?', [attachSector(cutoff, sector, answers)])}>
             <UiIcon name="chat" size={12} />
             Demander à l’agent

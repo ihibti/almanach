@@ -24,6 +24,19 @@ export function useReducedMotion() {
   return reduced
 }
 
+/** Vrai tant que la requête média correspond (ex. '(max-width: 760px)'). */
+export function useMediaQuery(query: string) {
+  const [match, setMatch] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(query)
+    const on = () => setMatch(mq.matches)
+    on()
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [query])
+  return match
+}
+
 /** Interpolation numérique simple vers une cible (compteurs KPI). */
 export function useTween(target: number, ms = 700) {
   const [value, setValue] = useState(target)

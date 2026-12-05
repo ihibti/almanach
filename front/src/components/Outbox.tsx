@@ -1,4 +1,4 @@
-import { RULE, SECTORS, dayMonth, longDay } from '../data/farm'
+import { FARM, RULE, SECTORS, dayMonth, longDay } from '../data/farm'
 import { decide, fr, pct, roundCost, type Answers } from '../lib/forecast'
 import { attachDecision, attachPlan, type Attachment } from '../lib/librechat'
 import type { Status } from '../lib/view'
@@ -63,6 +63,7 @@ export function planText(cutoff: string, answers: Answers): Plan | null {
 
 export function Outbox({ cutoff, answers, status, onStatus, onAsk, onShare, attached }: Props) {
   const plan = planText(cutoff, answers)
+  const d = decide(cutoff, answers)
   const s = plan ? (status[plan.id] ?? 'pending') : 'pending'
 
   return (
@@ -70,10 +71,31 @@ export function Outbox({ cutoff, answers, status, onStatus, onAsk, onShare, atta
       <h2 id="out-title">Plan à valider {plan && s === 'pending' && <span className="tag tag-gray">En attente</span>}</h2>
       <p className="box-intro">Rien ne part à l’enrouleur sans votre accord.</p>
       {!plan ? (
-        <p className="bulletin is-waiting">Le plan sera rédigé dès que le relevé demandé est envoyé.</p>
+        <div className="bulletin is-waiting">
+          <p>Le plan sera rédigé dès que le relevé demandé est envoyé.</p>
+          <ol className="steps" aria-label="Étapes avant l’arrosage">
+            <li className="is-now">
+              <b>Relevé de sonde</b>
+              <span>{d.hingeSector.name}, à saisir dans « Mesure demandée »</span>
+            </li>
+            <li>
+              <b>Plan rédigé</b>
+              <span>arroser ou attendre, et l’ordre des parcelles jour par jour</span>
+            </li>
+            <li>
+              <b>Votre accord</b>
+              <span>valider ou refuser le plan</span>
+            </li>
+            <li>
+              <b>Ordre envoyé à l’enrouleur</b>
+              <span>{FARM.reel} ha par jour</span>
+            </li>
+          </ol>
+        </div>
       ) : (
         <div className={`bulletin is-${s}`}>
           <h3>{plan.title}</h3>
+          {plan.rounds.length > 0 && <p className="rounds-note">Jours où l’enrouleur termine chaque secteur ({FARM.reel} ha par jour) :</p>}
           {plan.rounds.length > 0 && (
             <dl className="rounds">
               {plan.rounds.map((r) => (
