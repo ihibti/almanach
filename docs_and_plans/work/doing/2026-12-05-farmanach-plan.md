@@ -47,9 +47,11 @@
 - Produces: `farmanach.db.client()` returning a `clickhouse_connect` client; `farmanach.db.query_rows(sql: str, params: dict | None = None) -> list[dict]`; `farmanach.db.insert_rows(table: str, rows: list[dict]) -> None`.
 - Produces: the tables below.
 
-- [ ] **Step 1:** `uv init --package --python 3.12`, add the dependencies from Tech Stack, add `pytest` as a dev dependency.
-- [ ] **Step 2:** Write `.env.example` with `CLICKHOUSE_HOST`, `CLICKHOUSE_PORT`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `CLICKHOUSE_DATABASE`, `MISTRAL_API_KEY`, `MISTRAL_ORCHESTRATOR_MODEL`, `MISTRAL_SUBAGENT_MODEL`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`, `TIMESTRAL_MODELS_DIR`. Take the Mistral Large 4 model id from `docs.mistral.ai/models/mistral-large-4-0.md`.
-- [ ] **Step 3:** Write `tests/test_config.py::test_settings_reads_env` (pass a dict, assert each field) and `test_database_defaults_to_farmanach`. Run `uv run pytest tests/test_config.py -q`; expect failure, implement `config.py`, expect pass.
+Steps 1 to 3 and the schema file are done (commit "Add project skeleton"): `uv sync` then `uv run pytest -q` gives 7 passing tests. `farmanach.db.apply_sql_file("sql/001_schema.sql")` applies the schema. What remains is copying `.env.example` to `.env`, filling it, and applying the schema to the service.
+
+- [x] **Step 1:** `uv init --package --python 3.12`, add the dependencies from Tech Stack, add `pytest` as a dev dependency.
+- [x] **Step 2:** Write `.env.example` with `CLICKHOUSE_HOST`, `CLICKHOUSE_PORT`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `CLICKHOUSE_DATABASE`, `MISTRAL_API_KEY`, `MISTRAL_ORCHESTRATOR_MODEL`, `MISTRAL_SUBAGENT_MODEL`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`, `TIMESTRAL_MODELS_DIR`. Take the Mistral Large 4 model id from `docs.mistral.ai/models/mistral-large-4-0.md`.
+- [x] **Step 3:** Write `tests/test_config.py::test_settings_reads_env` (pass a dict, assert each field) and `test_database_defaults_to_farmanach`. Run `uv run pytest tests/test_config.py -q`; expect failure, implement `config.py`, expect pass.
 - [ ] **Step 4:** Write `sql/001_schema.sql` exactly as below and apply it to the service.
 - [ ] **Step 5:** Commit.
 
