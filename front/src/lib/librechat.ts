@@ -10,6 +10,8 @@ export const LIBRECHAT_URL: string = (env.VITE_LIBRECHAT_URL || 'http://localhos
 const AGENT_ID: string | undefined = env.VITE_LIBRECHAT_AGENT_ID || undefined
 const ENDPOINT: string | undefined = env.VITE_LIBRECHAT_ENDPOINT || undefined
 const MODEL: string | undefined = env.VITE_LIBRECHAT_MODEL || undefined
+/** Identifiant de la ferme dans ClickHouse, pour les outils MCP de l'agent. */
+const FARM_ID = 'demo-mont-de-marsan'
 
 export interface ChatTopic {
   /** La question, telle que l'utilisateur la voit dans la discussion. */
@@ -136,6 +138,7 @@ export function systemFor(cutoff: string, answers: Answers, attachments: Attachm
     '',
     `${FARM.name}, ${FARM.place} : ${PLOTS.length} parcelles de maïs irrigué, ${fr(totalArea(), 1)} ha. Nous sommes le ${longDay(cutoff)} ${yearOf(cutoff)}.`,
     `Règles : on irrigue quand l’eau disponible tombe à 45 % ; un passage de ${RULE.passMm} mm coûte ${RULE.passCost} €/ha et protège au moins ${RULE.passProtects} €/ha ; l’enrouleur fait ${FARM.reel} ha par jour.`,
+    `Outils Farmanach (s’ils sont activés) : pour toute donnée absente ici (autre secteur, autre jour, prévision détaillée, effet d’un relevé, carte nationale, ordres de travail), appelle-les avec cutoff=${cutoff} et farm_id=${FARM_ID}, plutôt que de deviner.`,
   ]
   if (!attachments.some((a) => a.id === 'decision')) lines.push(decisionLine(cutoff, answers))
   if (attachments.length) lines.push('', 'Données que l’agriculteur a ajoutées à sa question :', ...attachments.map((a) => `- ${a.text}`))

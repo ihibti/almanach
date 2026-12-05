@@ -40,6 +40,12 @@ First visit: register an account on http://localhost:3080, then set `ALLOW_REGIS
 5. Wait for the build, open the Space's address (`https://<user>-<space>.hf.space`), register an account, pick "Mistral".
 6. In `front/.env`: `VITE_LIBRECHAT_URL=https://<user>-<space>.hf.space`, then restart `npm run dev`.
 
+## Agent tools (MCP)
+
+`librechat.yaml` declares the `farmanach` MCP server, served by the Farmanach API at `/mcp/` (`uv run uvicorn farmanach.api:app --port 8000`, from the repository root). Nine tools read the farm, forecasts, decision, probe-reading effect, national map, backtest, asks and work orders from ClickHouse; `decide_work_order` writes and refuses unless the grower confirmed in the chat.
+
+To use them from the page's chat panel: open LibreChat once, click the **Farmanach** MCP badge under the message field (or the plug menu) and tick `farmanach`. LibreChat keeps that choice for every new chat (`localStorage.LAST_MCP_new`), including the ones the page opens, so the hidden instructions (date, attached data) and the tools work together. The page's instructions tell the model which `cutoff` and `farm_id` to pass.
+
 ## Known limit
 
 The page and the Space are two different sites. Browsers may refuse LibreChat's login cookie inside the side panel (third-party cookie rules). If the panel keeps asking to log in, use "Ouvrir dans un onglet": the question and the on-screen data are carried over in the link.
