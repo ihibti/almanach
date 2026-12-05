@@ -9,6 +9,7 @@ Real rows for one demo farm, so the agents and the page can be built before the 
 | `cells.jsonl` | 4 | The SIM2 cells those parcels fall in, with soil constants fitted on the last 365 days. |
 | `sim2_daily.jsonl` | 5,736 | Météo-France SIM2 for those cells, 2023-01-01 to 2026-12-04. |
 | `forecasts.jsonl` | 4,256 | Timestral 5M and 28M, history only, every second day from 2025-05-01 to 2025-07-14, 14 leads. `run_id` starts with `seed-`. |
+| `backtest_scores.jsonl` | 28 | National scores of the 5M model for season 2025 (all 9,892 cells, 31 dates), Timestral and persistence, per lead. |
 | `decisions.jsonl` | 760 | The table rule on the 28M forecasts for each of those 38 dates, one row per plot (`source = 'table'`): 18 wait, 7 ask, 13 start. |
 
 ## Load it

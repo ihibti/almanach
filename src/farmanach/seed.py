@@ -6,7 +6,7 @@ from pathlib import Path
 from farmanach.config import settings
 from farmanach.db import client, qualified, query_rows
 
-TABLE_ORDER = ("farms", "plots", "cells", "sim2_daily", "forecasts", "decisions")
+TABLE_ORDER = ("farms", "plots", "cells", "sim2_daily", "forecasts", "decisions", "backtest_scores")
 SEED_PREFIX = "seed-"
 
 
