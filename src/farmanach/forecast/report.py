@@ -48,6 +48,6 @@ def season_rows(season: int, model_size: str, inputs: str = "history") -> list[d
     )
 
 
-def region_rows(season: int, model_size: str, lead: int = 7, inputs: str = "history") -> list[dict]:
-    parameters = {**score_parameters(season, model_size, inputs, load_runbook().cost_loss_ratio), "lead": lead}
+def region_rows(season: int, model_size: str, lead: int = 7, inputs: str = "history", first=None, last=None) -> list[dict]:
+    parameters = {**score_parameters(season, model_size, inputs, load_runbook().cost_loss_ratio, first, last), "lead": lead}
     return query_rows(REGION_SQL.read_text(encoding="utf-8"), parameters)

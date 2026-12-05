@@ -29,6 +29,18 @@ uv run uvicorn farmanach.api:app --port 8000
 
 The page: `cd front`, then `npm install` and `npm run dev`.
 
+## Holdout at judging time
+
+Give it any window of cutoffs: it forecasts every SIM2 cell on each cutoff (one every second day), scores the forecasts against what SIM2 recorded and against persistence, and writes the tables to `experiments/holdout-<first>-<last>.md`. A free window never overwrites the season scores in `backtest_scores`.
+
+```
+TIMESTRAL_DEVICE=cuda uv run farmanach backtest --first 2023-07-01 --last 2023-07-31 --resume
+```
+
+- About 10 s per cutoff on a laptop GPU (RTX 3050, 9,892 cells, Timestral 5M), against about 70 s on a laptop CPU; leave `TIMESTRAL_DEVICE` unset for the CPU. Scoring takes about 1 s.
+- `--resume` skips cutoffs that already hold a national forecast, so a run cut short can simply be started again. `--score-only` rescores what is stored.
+- Any window from 1972 on works: `sim2_daily` holds 1970 to yesterday and each forecast reads the 730 previous days.
+
 ## Where things are
 
 | Path | What |

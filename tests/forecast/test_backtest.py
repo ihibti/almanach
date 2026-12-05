@@ -31,3 +31,23 @@ def test_sql_file_has_one_statement_per_method_and_names_every_parameter():
     for part in parts:
         for name in score_parameters(2025, "5M", "history", 0.16):
             assert f"%({name})s" in part
+
+
+def test_scoring_file_splits_into_selects_with_named_columns():
+    from farmanach.forecast.backtest import SQL_PATH, select_statements
+
+    parts = select_statements(SQL_PATH.read_text(encoding="utf-8"))
+    assert len(parts) == 2
+    for columns, select in parts:
+        assert columns[:5] == ["season", "lead_day", "model_size", "inputs", "method"] and len(columns) == 13
+        assert select.lstrip().startswith("SELECT") and "INSERT" not in select
+
+
+def test_free_window_overrides_the_season():
+    from datetime import date
+
+    from farmanach.forecast.backtest import score_parameters
+
+    p = score_parameters(2023, "5M", "history", 0.16, date(2023, 7, 1), date(2023, 7, 31))
+    assert (p["first"], p["last"], str(p["last_target"])) == (date(2023, 7, 1), date(2023, 7, 31), "2023-08-14")
+    assert score_parameters(2024, "5M", "history", 0.16)["first"] == date(2024, 5, 1)

@@ -35,10 +35,14 @@ def build_parser() -> argparse.ArgumentParser:
     sweep.add_argument("--lead", type=int, default=7)
 
     backtest = commands.add_parser("backtest", help="forecast a season's dates, then score them in SQL")
-    backtest.add_argument("--season", type=int, required=True)
+    backtest.add_argument("--season", type=int, help="score 1 May to 30 June of this year into backtest_scores")
+    backtest.add_argument("--first", type=parse_date, help="first cutoff of a free window (a holdout); with --last, scores are printed and saved, not stored")
+    backtest.add_argument("--last", type=parse_date, help="last cutoff of a free window")
     backtest.add_argument("--model-size", default="5M")
     backtest.add_argument("--step-days", type=int, default=2)
     backtest.add_argument("--score-only", action="store_true")
+    backtest.add_argument("--resume", action="store_true", help="skip cutoffs that already hold a national forecast")
+    backtest.add_argument("--out", help="markdown file for the window's tables (default experiments/holdout-<first>-<last>.md)")
 
     commands.add_parser("init-db", help="create the database and tables in the ClickHouse that .env points at")
 
@@ -79,11 +83,46 @@ def run_sweep(args: argparse.Namespace) -> None:
 def run_backtest_command(args: argparse.Namespace) -> None:
     from farmanach.forecast.backtest import run_backtest, score
 
+    if args.first or args.last:
+        run_window_command(args)
+        return
+    if args.season is None:
+        raise SystemExit("backtest needs --season YEAR, or --first and --last for a free window")
     if args.score_only:
         score(args.season, args.model_size)
     else:
-        run_backtest(args.season, model_size=args.model_size, step_days=args.step_days)
+        run_backtest(args.season, model_size=args.model_size, step_days=args.step_days, resume=args.resume)
     print(f"backtest_scores updated for season {args.season}, model {args.model_size}")
+
+
+def window_report(first: date, last: date, model_size: str, rows: list[dict], regions: list[dict], seconds: float | None) -> str:
+    from farmanach.forecast.report import region_table, season_table
+
+    timing = f" Forecast and scoring took {seconds / 60:.1f} min." if seconds else ""
+    return (
+        f"# Holdout {first} to {last}\n\n"
+        f"Timestral {model_size}, history only, all cells, one cutoff every second day; scored against what SIM2 recorded, "
+        f"next to persistence (the soil stays as it is).{timing}\n\n{season_table(rows)}\n\n## By region, 7 days ahead\n\n{region_table(regions)}\n"
+    )
+
+
+def run_window_command(args: argparse.Namespace) -> None:
+    from farmanach.forecast.backtest import forecast_window, score_window
+    from farmanach.forecast.report import LEADS, region_rows
+
+    if not (args.first and args.last) or args.first > args.last:
+        raise SystemExit("a free window needs --first and --last, with --first on or before --last")
+    started = time.monotonic()
+    if not args.score_only:
+        forecast_window(args.first, args.last, args.model_size, step_days=args.step_days, resume=args.resume)
+    rows = [row for row in score_window(args.first, args.last, args.model_size) if row["lead_day"] in LEADS]
+    regions = region_rows(args.first.year, args.model_size, first=args.first, last=args.last)
+    report = window_report(args.first, args.last, args.model_size, rows, regions, None if args.score_only else time.monotonic() - started)
+    out = Path(args.out or f"experiments/holdout-{args.first}-{args.last}.md")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(report, encoding="utf-8")
+    print(report)
+    print(f"saved to {out}")
 
 
 def run_table_command(args: argparse.Namespace) -> None:

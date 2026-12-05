@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 import uuid
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime, timedelta, timezone
@@ -17,11 +19,16 @@ BATCH_SIZE = 512
 VARIABLE = "swi"
 
 
+def device() -> str:
+    """`cpu` unless TIMESTRAL_DEVICE says otherwise (`cuda` on a machine with an NVIDIA GPU)."""
+    return os.environ.get("TIMESTRAL_DEVICE", "cpu")
+
+
 @lru_cache(maxsize=2)
 def forecaster(model_size: str):
     from timestral import TimestralForecaster
 
-    loaded = TimestralForecaster.from_pretrained(f"{settings().models_dir}/Timestral-{model_size}", device="cpu")
+    loaded = TimestralForecaster.from_pretrained(f"{settings().models_dir}/Timestral-{model_size}", device=device())
     levels = tuple(round(float(level), 2) for level in loaded.quantile_levels)
     if levels != QUANTILE_LEVELS:
         raise ValueError(f"Timestral-{model_size} returns quantile levels {levels}, expected {QUANTILE_LEVELS}")
@@ -32,7 +39,7 @@ def forecast_quantiles(contexts: np.ndarray, model_size: str, horizon: int = 14)
     values = np.asarray(contexts, dtype=np.float32)
     model = forecaster(model_size)
     parts = [
-        model.forecast(values[start:start + BATCH_SIZE], prediction_length=horizon).quantiles[:, 0].numpy()
+        model.forecast(values[start:start + BATCH_SIZE], prediction_length=horizon).quantiles[:, 0].cpu().numpy()
         for start in range(0, len(values), BATCH_SIZE)
     ]
     return np.concatenate(parts)
