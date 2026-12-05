@@ -13,20 +13,36 @@ Real rows for one demo farm, so the agents and the page can be built before the 
 
 ## Load it
 
-Into the ClickHouse your `.env` points at, after `sql/001_schema.sql` and `sql/130_decisions_watered_on.sql` are applied:
+Into the ClickHouse your `.env` points at:
 
 ```
-uv run python -m farmanach.seed
+uv run farmanach init-db
+uv run farmanach seed
 ```
 
 It does nothing if seed rows are already there; `--force` loads them again.
 The SIM2 rows are skipped when `sim2_daily` already holds data, so the seed never duplicates the national load.
 
-Into a local ClickHouse binary without a server, one table at a time:
+## No shared ClickHouse yet: a local server
+
+ClickHouse is one binary. In an empty folder outside the repository:
 
 ```
-./clickhouse local --path ./chdata -q "INSERT INTO farmanach.forecasts FORMAT JSONEachRow" < seed/forecasts.jsonl
+curl -o clickhouse https://builds.clickhouse.com/master/macos-aarch64/clickhouse
+chmod +x clickhouse
+./clickhouse server
 ```
+
+Use `/master/macos/` on an Intel Mac and `/master/amd64/` on Linux. Leave it running, then in `.env`:
+
+```
+CLICKHOUSE_HOST=localhost
+CLICKHOUSE_PORT=8123
+CLICKHOUSE_USER=default
+CLICKHOUSE_PASSWORD=
+```
+
+Then `uv run farmanach init-db` and `uv run farmanach seed`. Everything in this repository was checked this way.
 
 ## What happens on this farm in 2025
 

@@ -10,6 +10,75 @@
 
 **Spec:** `docs_and_plans/work/doing/2026-12-05-farmanach-design.md`. Evidence: `docs_and_plans/guides/scenario-experiments.md`. Thresholds: `docs_and_plans/guides/agronomic-runbook.md`. Data: `docs_and_plans/guides/data-sources.md`.
 
+## Plan v2, settled on 2026-12-05 at 13:42
+
+This section overrides plan v1 below wherever they differ. It comes out of the review in issues #1 to #7 of the repository.
+
+### Owners
+
+| Stream | Owner | Issue |
+|---|---|---|
+| A: data, including rain forecasts | Aleko | #4 |
+| B and C: forecast, backtest, decision core, seed | team lead | #5 |
+| D: agents and Langfuse | Rayane | #6 |
+| E: grower's page, demo, submission | Henrique | #7 |
+
+### What changed from v1
+
+1. **Seed data exists.** `seed/` holds real rows for the demo farm; `uv run python -m farmanach.seed` loads them. D and E build on it from the first minute.
+2. **Rain forecasts moved from E to A** (task E1). The four demo cells and the 2025 season come first.
+3. **Cut:** Céré'Obs maize stage (A3). Nothing in the must-have list reads it.
+4. **`sim2_daily` is a plain `MergeTree` partitioned by year** (`sql/011_sim2_mergetree.sql`, stream A). A year is loaded by dropping its partition and inserting. Readers never use `FINAL` on it.
+5. **Demo dates are 18 and 20 June 2025**, not 21 May. On the demo farm the soil index crosses the trigger on 28 and 29 June. On 18 June the table rule asks (chance 0.30 over the round); on 20 June it starts (0.50).
+6. **The ask decision.** The table rule keeps its band of 0.15 as the scored baseline. The agents' critic uses `reading_sensitivity`: it forecasts again with the day's soil index moved down and up by 0.05 and asks only if the action changes. On the demo farm that gives no ask on 8 June (0.14, 0.00, 0.00), an ask on 18 June (0.40 start, 0.30 start, 0.04 wait) and no ask on 24 June (0.87, 0.70, 0.21, all start). The what-if forecasts are stored with `anchored_by = 'what-if:±0.05'`.
+7. **`decisions.start_date` is the day the round starts; the new `decisions.watered_on` is the day the reel finishes that plot** (`sql/130_decisions_watered_on.sql`).
+8. **`asks` and `outbox` get `updated_at`** (`sql/002_asks_outbox_updated_at.sql`). A status change is a re-insert of the whole row; readers use `FINAL` or `argMax(..., updated_at)`.
+9. **Analog years** (A4) are the first stretch item of stream A, restricted to 15 days around the day of year.
+10. **Pushing:** SSH to GitHub times out on the venue network. Push over HTTPS.
+
+### Already on `main` (85 tests pass)
+
+| Plan task | State |
+|---|---|
+| S1 skeleton and schema | done |
+| C1 probability from quantiles | done |
+| C2 runbook, decision rule, crossing dates | done |
+| C3 round planner, probe conversion | done |
+| C4 parcels, table decisions, hindsight | done, except `create_farm` from a new polygon (stretch) |
+| B1 forecast service, with reading overrides | done, checked against a local ClickHouse server |
+| B3 scoring in SQL, against persistence | done on the seed; checked against a Python reference |
+| B4 command line (`farmanach sweep`, `backtest`, `table`) | done |
+| Reading sensitivity for the ask decision | done |
+
+### Must-have, with times
+
+| Time | Stream | What |
+|---|---|---|
+| 13:50 | lead or E | Shared ClickHouse service, Langfuse project and Mistral key exist (#3). If not, everyone runs a local ClickHouse with the seed. |
+| 14:05 | A | `sim2_daily` 2022 to 2026 and `cells` with soil constants on the shared service; 1958 to 2021 loading in the background |
+| 14:20 | A | Rain forecasts for the four demo cells, 2025 |
+| 14:20 | D | First traced agent run on the demo farm for 2025-06-18, on the seed |
+| 14:20 | E | Page shows the plots, the forecast range and the table decision for 18 and 20 June, on the seed |
+| 14:30 | BC | National sweep for the 2025 dates stored; scores for 2025 in `backtest_scores` |
+| 14:40 | D, E | Whole loop on 18 June: agent run, ask, answer with a reading, work order, approval on the page |
+| 14:50 | BC | 2026 holdout swept and scored |
+| 15:00 | all | Feature stop. E has the demo script. |
+| 15:30 | all | Freeze. Video recorded. |
+| 16:00 | E | Submitted |
+
+### Stretch, in this order
+
+1. D: three Langfuse experiments on 30 episodes (table rule, agents, agents without the critic).
+2. A: analog years over the full history.
+3. A then BC: rain forecast as a Timestral covariate on 300 cells.
+4. BC: season 2024 and the 28M model in the backtest.
+5. E: national map of cells at risk within 7 days.
+
+### Open at the time of settling
+
+- Streams D and E had not posted a review at 13:42. Their proposed scope in #6 and #7 stands; changes go through a `REQUEST` or a `PROPOSAL` in the issues.
+- Nobody had created the shared ClickHouse service, the Langfuse project or the Mistral key (#3).
+
 ## Global Constraints
 
 - Every forecast number comes from Timestral. Other methods appear only as baselines.

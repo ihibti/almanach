@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from farmanach.cli import build_parser
+from farmanach.cli import SCHEMA_FILES, build_parser, schema_paths
 
 
 def test_sweep_parses_cutoff():
@@ -20,6 +20,22 @@ def test_bad_date_exits_with_message(capsys):
 def test_backtest_defaults():
     args = build_parser().parse_args(["backtest", "--season", "2026"])
     assert (args.season, args.model_size, args.step_days, args.score_only) == (2026, "5M", 2, False)
+
+
+def test_schema_files_exist_in_the_repository():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    assert [path.name for path in schema_paths(root)] == [name.split("/")[-1] for name in SCHEMA_FILES]
+
+
+def test_schema_paths_outside_the_repository_are_reported(tmp_path):
+    with pytest.raises(FileNotFoundError, match="repository root"):
+        schema_paths(tmp_path)
+
+
+def test_seed_force_flag():
+    assert build_parser().parse_args(["seed", "--force"]).force is True
 
 
 def test_a_command_is_required():

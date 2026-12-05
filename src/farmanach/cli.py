@@ -4,6 +4,9 @@ import argparse
 import time
 from collections.abc import Sequence
 from datetime import date
+from pathlib import Path
+
+SCHEMA_FILES = ("sql/001_schema.sql", "sql/002_asks_outbox_updated_at.sql", "sql/130_decisions_watered_on.sql")
 
 REGION_SQL = """
 SELECT if(c.region = '', 'outside the region outlines', c.region) AS region, count() AS cells, countIf(f.p_below_trigger > %(ratio)s) AS at_risk
@@ -36,6 +39,11 @@ def build_parser() -> argparse.ArgumentParser:
     backtest.add_argument("--model-size", default="5M")
     backtest.add_argument("--step-days", type=int, default=2)
     backtest.add_argument("--score-only", action="store_true")
+
+    commands.add_parser("init-db", help="create the database and tables in the ClickHouse that .env points at")
+
+    seed = commands.add_parser("seed", help="load the demo farm's seed rows")
+    seed.add_argument("--force", action="store_true")
 
     table = commands.add_parser("table", help="apply the table rule to one farm for one date")
     table.add_argument("--farm", required=True)
@@ -76,7 +84,33 @@ def run_table_command(args: argparse.Namespace) -> None:
     print(run_table(args.farm, args.cutoff, model_size=args.model_size))
 
 
+def schema_paths(root: Path) -> list[Path]:
+    paths = [root / name for name in SCHEMA_FILES]
+    missing = [str(path) for path in paths if not path.is_file()]
+    if missing:
+        raise FileNotFoundError(f"run this from the repository root; missing {missing}")
+    return paths
+
+
+def run_init_db(args: argparse.Namespace) -> None:
+    from farmanach.db import apply_sql_file
+
+    for path in schema_paths(Path.cwd()):
+        print(f"{path.name}: {apply_sql_file(path)} statements")
+
+
+def run_seed(args: argparse.Namespace) -> None:
+    from farmanach.seed import load
+
+    counts = load(force=args.force)
+    if not counts:
+        print("seed rows are already present; pass --force to load them again")
+    for table_name, count in counts.items():
+        print(f"{table_name}: {count} rows")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    {"sweep": run_sweep, "backtest": run_backtest_command, "table": run_table_command}[args.command](args)
+    handlers = {"sweep": run_sweep, "backtest": run_backtest_command, "table": run_table_command, "init-db": run_init_db, "seed": run_seed}
+    handlers[args.command](args)
     return 0
