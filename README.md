@@ -1,6 +1,6 @@
 # Farmanach
 
-A farm advisory desk that acts before the problem shows up, built around one decision: when to start irrigating maize. Timestral forecasts each plot's root-zone water two weeks ahead, with a range around every day. Agents led by Mistral Large 4 combine that range with the rain forecast, the crop stage, the cost of a pass and the capacity of the irrigation equipment into a start date an agronomist would sign. When the range is too wide to decide, the agent asks the grower to read the soil probes instead of guessing.
+A farm advisory desk that acts before the problem shows up, built around one decision: when to start irrigating maize. Timestral forecasts the soil water of each plot's grid cell two weeks ahead, with a range around every day. Agents led by Mistral Large 4 combine that range with the rain forecast, the crop stage, the cost of a pass and the capacity of the irrigation equipment into a start date an agronomist would sign. When the range is too wide to decide, the agent asks the grower to read the soil probes instead of guessing.
 
 Built on 2026-12-05 at "Ahead of Time", the Mistral and ClickHouse hackathon in Paris (open track, farming).
 
@@ -32,6 +32,10 @@ Everything in this repository was written during the event. What runs today:
 - **Soil constants are per 8 km cell,** not per plot.
 - **The agents were compared with the plain rule on 38 dates of one season on one farm.** That is too small to say they are better.
 - **Two weeks ahead is weak in some years:** the decision value falls to 0.15 at 14 days in held-out 2026, and in wet 2024 persistence beats Timestral at 7 days in two regions.
+- **Timestral sees 2 of the 57 years.** Each forecast reads the 730 previous days; the model takes up to 32,768 steps. A longer history is untested.
+- **Two model sizes are mixed.** The national scores the agents read come from 5M; the demo farm is forecast with 28M, which leaves fewer cases undecided (33 % against 43 % in the 2026 spike). Sizes above 28M bring nothing on this target.
+- **The chance of crossing within the round is a lower bound.** Timestral gives a range per day, not paths, so the code takes the highest daily chance over the window; rain mid-window makes it too low.
+- **The probe reading replaces only the last day of the history.** Nobody has checked yet that the forecast moves by the size of the reading. The decision rests on the 15 % to 20 % quantiles (cost-loss ratio 0.16), and only the 10 % to 90 % range is scored.
 - **Nothing leaves the building.** An approved work order is a row in ClickHouse; nothing is sent to a phone, no run is scheduled each morning, and water restrictions or pumping quotas are not read.
 
 ## What comes next
