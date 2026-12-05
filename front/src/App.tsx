@@ -4,6 +4,7 @@ import { ChatDrawer } from './components/ChatDrawer'
 import { DecisionCard } from './components/Decision'
 import { DeskRun } from './components/DeskRun'
 import { FarmMap } from './components/FarmMap'
+import { NationalMap } from './components/NationalMap'
 import { Forecast } from './components/Forecast'
 import { Outbox, planText } from './components/Outbox'
 import { Parcels } from './components/Parcels'
@@ -214,6 +215,8 @@ export default function App() {
         </div>
 
         <DeskRun cutoff={cutoff} />
+
+        <NationalMap cutoff={cutoff} />
 
         <Parcels
           cutoff={cutoff}

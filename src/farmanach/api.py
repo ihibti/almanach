@@ -119,6 +119,41 @@ def snapshot(farm_id: str, model_size: str = "28M") -> dict:
     return build_snapshot(farms[0], plots, cells, forecasts, swi, decisions)
 
 
+NATIONAL_SQL = """
+SELECT c.cell_id AS cell_id, round(c.lat, 3) AS lat, round(c.lon, 3) AS lon, c.region AS region,
+       round(argMax(f.p_below_trigger, f.made_at), 3) AS p
+FROM {db}.forecasts AS f
+INNER JOIN (SELECT cell_id, lat, lon, region FROM {db}.cells FINAL) AS c ON c.cell_id = f.cell_id
+WHERE f.variable = 'swi' AND f.inputs = 'history' AND f.anchored_by = '' AND f.model_size = %(size)s
+  AND f.cutoff = %(cutoff)s AND f.lead_day = %(lead)s
+GROUP BY c.cell_id, c.lat, c.lon, c.region
+"""
+
+
+@app.get("/api/national")
+def national(cutoff: date, lead: int = 7, model_size: str = "5M") -> dict:
+    """Stream A: every SIM2 cell's chance of being below the trigger `lead` days after `cutoff` (national sweep)."""
+    rows = query_rows(NATIONAL_SQL.format(db=database()), {"size": model_size, "cutoff": cutoff, "lead": lead})
+    if not rows:
+        raise HTTPException(status_code=404, detail=f"no national {model_size} forecasts for {cutoff} at lead {lead}")
+    ratio = load_runbook().cost_loss_ratio
+    regions: dict[str, dict] = {}
+    for row in rows:
+        name = row["region"] or "hors régions"
+        entry = regions.setdefault(name, {"region": name, "cells": 0, "at_risk": 0})
+        entry["cells"] += 1
+        entry["at_risk"] += int(row["p"] > ratio)
+    return {
+        "cutoff": cutoff.isoformat(),
+        "lead_day": lead,
+        "model_size": model_size,
+        "cost_loss_ratio": ratio,
+        "cells": [[row["cell_id"], float(row["lat"]), float(row["lon"]), round(float(row["p"]), 3)] for row in rows],
+        "at_risk": sum(int(row["p"] > ratio) for row in rows),
+        "regions": sorted(regions.values(), key=lambda entry: (-entry["at_risk"], entry["region"])),
+    }
+
+
 @app.get("/api/sensitivity")
 def sensitivity(farm_id: str, cutoff: date, model_size: str = "28M") -> dict:
     try:

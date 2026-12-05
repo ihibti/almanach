@@ -1,0 +1,14 @@
+.national { margin-top: var(--gap); }
+.national-status { margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+.national-body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(220px, 2fr); gap: 20px; align-items: start; margin-top: 12px; }
+.national-canvas { width: 100%; display: block; }
+.national-big { margin: 0 0 12px; font-size: 14px; color: var(--ink-2); }
+.national-big strong { font-size: 22px; color: var(--ink); }
+.national-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 14px; padding: 0; list-style: none; font-size: 12px; color: var(--ink-2); }
+.national-legend li { display: flex; align-items: center; gap: 6px; }
+.national-swatch { width: 12px; height: 12px; border-radius: 2px; }
+.national-regions { width: 100%; border-collapse: collapse; font-size: 13px; }
+.national-regions th { text-align: left; font-weight: 600; color: var(--ink-2); border-bottom: 1px solid var(--line); padding: 4px 0; }
+.national-regions td { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.national-muted { color: var(--ink-3); font-size: 12px; }
+@media (max-width: 760px) { .national-body { grid-template-columns: 1fr; } }
