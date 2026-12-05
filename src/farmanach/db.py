@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import clickhouse_connect
+from clickhouse_connect import common
 
 from farmanach.config import settings
 
@@ -22,6 +23,7 @@ def statements(sql_text: str) -> list[str]:
 @lru_cache(maxsize=1)
 def client():
     s = settings()
+    common.set_setting("autogenerate_session_id", False)
     return clickhouse_connect.get_client(
         host=s.clickhouse_host,
         port=s.clickhouse_port,
