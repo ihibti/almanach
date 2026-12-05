@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import json
 import time
+import math
 import tomllib
 import uuid
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta, timezone
+from threading import Lock
 
 from farmanach.config import settings
 from farmanach.core.probe import volumetric_to_swi
@@ -22,6 +24,7 @@ from farmanach.views import decided_outbox_row
 from farmanach.forecast.service import forecast_cutoff
 
 INPUTS = "history"
+_answer_lock = Lock()
 
 
 @dataclass(frozen=True)
@@ -106,10 +109,11 @@ def gather(farm_id: str, cutoff: date, model_size: str, reading: Reading | None,
             f"""
             SELECT season, model_size, lead_day, method, round(mae, 3) AS error, round(coverage, 2) AS coverage, round(brier_skill, 2) AS brier_skill, round(value, 2) AS decision_value
             FROM {database}.backtest_scores FINAL
-            WHERE lead_day IN (3, 7, 14) AND inputs = %(inputs)s AND model_size = (SELECT if(countIf(model_size = %(size)s) > 0, %(size)s, '5M') FROM {database}.backtest_scores)
+            WHERE lead_day IN (3, 7, 14) AND inputs = %(inputs)s AND season < %(season)s
+              AND model_size = (SELECT if(countIf(model_size = %(size)s) > 0, %(size)s, '5M') FROM {database}.backtest_scores WHERE season < %(season)s)
             ORDER BY season, lead_day, method
             """,
-            {"inputs": INPUTS, "size": model_size},
+            {"inputs": INPUTS, "size": model_size, "season": cutoff.year},
         )
         rain = query_rows(
             f"""
@@ -170,6 +174,10 @@ def run_farm(
 ) -> RunResult:
     s = settings()
     runbook = load_runbook()
+    if tracer is None and not (s.langfuse_public_key and s.langfuse_secret_key):
+        raise RuntimeError("Langfuse public and secret keys are required for an agent run")
+    if llm is None and not s.mistral_api_key:
+        raise RuntimeError("MISTRAL_API_KEY is required for an agent run")
     llm = llm or MistralLLM()
     tracer = tracer or LangfuseTracer(session_id=f"{farm_id}:{cutoff.isoformat()}", tags=(mode, "answer" if reading else "first-run"))
     run_id = f"{mode}-{cutoff.isoformat()}-{uuid.uuid4().hex[:8]}"
@@ -195,7 +203,7 @@ def run_farm(
         outcome: Outcome = deliberate(facts, llm, models, tracer, mode, what_if)
         trace_id, now = tracer.trace_id(), now_utc()
         plan = facts["round"]
-        note = {"model_size": model_size, "inputs": INPUTS, "forecast_runs": forecast_runs, "reel_ha_per_day": reel, "rule_action": outcome.rule_action, "table_action": outcome.table_action, "anchored_by": reading.ask_id if reading else ""}
+        note = {"model_size": model_size, "inputs": INPUTS, "forecast_runs": forecast_runs, "reel_ha_per_day": reel, "rule_action": outcome.rule_action, "table_action": outcome.table_action, "anchored_by": reading.ask_id if reading else "", "reading_volumetric": reading.volumetric if reading else None}
         with tracer.step("clickhouse.write", "tool", input={"tables": ["agent_outputs", "decisions", "asks", "outbox"]}) as handle:
             insert_rows("agent_outputs", output_rows(outcome.steps, run_id, trace_id, now))
             insert_rows("decisions", decision_rows(run_id, farm_id, cutoff, rule, outcome, runbook.cost_loss_ratio, note, mode, trace_id))
@@ -231,26 +239,65 @@ def run_farm(
 
 
 def answer_ask(ask_id: str, value: float, llm: LLM | None = None, tracer: Tracer | None = None, language: str = "en") -> RunResult:
+    if not math.isfinite(value):
+        raise ValueError("probe reading must be finite")
+    with _answer_lock:
+        return _answer_ask(ask_id, value, llm, tracer, language)
+
+
+def _answer_ask(ask_id: str, value: float, llm: LLM | None, tracer: Tracer | None, language: str) -> RunResult:
     database = settings().clickhouse_database
     asks = latest_rows("asks", "ask_id", "ask_id = %(ask)s", {"ask": ask_id})
     if not asks:
         raise ValueError(f"unknown ask {ask_id!r}")
     ask = asks[0]
-    if ask["status"] != "open":
+    if ask["kind"] != "probe_reading":
+        raise ValueError("only a probe reading can be answered with a numeric value")
+    if ask["status"] not in {"open", "answered"}:
         raise ValueError(f"ask {ask_id} is already {ask['status']}")
+    if ask["status"] == "answered" and (ask.get("value") is None or abs(float(ask["value"]) - value) > 1e-6):
+        raise ValueError("this ask has already been answered with a different reading")
     runs = query_rows(f"SELECT farm_id, cutoff, source, any(inputs) AS inputs FROM {database}.decisions WHERE run_id = %(run)s GROUP BY farm_id, cutoff, source", {"run": ask["run_id"]})
     if not runs:
         raise ValueError(f"ask {ask_id} points to a run with no decision")
     farm_id, cutoff, mode = runs[0]["farm_id"], runs[0]["cutoff"], runs[0]["source"]
     model_size = json.loads(runs[0]["inputs"]).get("model_size", "28M")
-    _, plots = read_farm(farm_id)
-    cell_id = next(int(plot["cell_id"]) for plot in plots if plot["plot_id"] == ask["plot_id"])
-    soil = query_rows(f"SELECT wilting_point, field_capacity FROM {database}.cells FINAL WHERE cell_id = %(cell)s", {"cell": cell_id})[0]
-    swi = volumetric_to_swi(value, float(soil["wilting_point"]), float(soil["field_capacity"]))
-    tracer = tracer or LangfuseTracer(session_id=f"{farm_id}:{cutoff.isoformat()}", tags=(mode, "answer"))
-    forecast_run = forecast_cutoff(cutoff, model_size=model_size, cell_ids=sorted({int(plot["cell_id"]) for plot in plots}), overrides={cell_id: swi}, anchored_by=ask_id)
+    prior = query_rows(f"SELECT run_id, trace_id, action, start_date, JSONExtractFloat(inputs, 'reading_volumetric') AS reading FROM {database}.decisions WHERE JSONExtractString(inputs, 'anchored_by') = %(ask)s ORDER BY made_at DESC, run_id DESC LIMIT 1", {"ask": ask_id})
+    if prior:
+        decision = prior[0]
+        if abs(decision["reading"] - value) > 1e-6:
+            raise ValueError("this ask was processed with a different reading")
+        if decision["action"] == "ask":
+            items = query_rows(f"SELECT ask_id FROM {database}.asks WHERE run_id = %(run)s LIMIT 1", {"run": decision["run_id"]})
+            result = RunResult(decision["run_id"], decision["trace_id"], "ask", None, items[0]["ask_id"], None) if items else None
+        elif decision["action"] == "start":
+            items = query_rows(f"SELECT item_id FROM {database}.outbox WHERE run_id = %(run)s LIMIT 1", {"run": decision["run_id"]})
+            result = RunResult(decision["run_id"], decision["trace_id"], "start", decision["start_date"], None, items[0]["item_id"]) if items else None
+        else:
+            result = RunResult(decision["run_id"], decision["trace_id"], "wait", None, None, None)
+        if result is None:
+            raise RuntimeError("the previous resumed run is incomplete and needs review")
+    else:
+        if ask["status"] == "answered":
+            raise RuntimeError("the answered ask has no recorded resumed run")
+        if llm is None and not settings().mistral_api_key:
+            raise RuntimeError("MISTRAL_API_KEY is required to resume")
+        _, plots = read_farm(farm_id)
+        cell_id = next(int(plot["cell_id"]) for plot in plots if plot["plot_id"] == ask["plot_id"])
+        soil = query_rows(f"SELECT wilting_point, field_capacity FROM {database}.cells FINAL WHERE cell_id = %(cell)s", {"cell": cell_id})[0]
+        swi = volumetric_to_swi(value, float(soil["wilting_point"]), float(soil["field_capacity"]))
+        if tracer is None:
+            config = settings()
+            if not (config.langfuse_public_key and config.langfuse_secret_key):
+                raise RuntimeError("Langfuse public and secret keys are required to resume")
+            tracer = LangfuseTracer(session_id=f"{farm_id}:{cutoff.isoformat()}", tags=(mode, "answer"))
+        forecast_run = forecast_cutoff(cutoff, model_size=model_size, cell_ids=sorted({int(plot["cell_id"]) for plot in plots}), overrides={cell_id: swi}, anchored_by=ask_id)
+        result = run_farm(farm_id, cutoff, mode=mode, llm=llm, tracer=tracer, model_size=model_size, reading=Reading(ask_id, cell_id, value, swi, forecast_run), language=language)
+    if ask["status"] == "answered":
+        return result
+    # shortcut: the lock covers one process; add a shared lock when multiple writers are supported.
     insert_rows("asks", [answered_ask_row(ask, value, now_utc())])
-    return run_farm(farm_id, cutoff, mode=mode, llm=llm, tracer=tracer, model_size=model_size, reading=Reading(ask_id, cell_id, value, swi, forecast_run), language=language)
+    return result
 
 
 def clear_inbox(farm_id: str) -> tuple[int, int]:

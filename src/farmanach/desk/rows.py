@@ -60,7 +60,7 @@ def output_rows(steps: Sequence[Step], run_id: str, trace_id: str, now: datetime
             "model": step.model,
             "tokens_in": step.tokens_in,
             "tokens_out": step.tokens_out,
-            "cost_usd": round(step.cost_usd or 0.0, 6),
+            "cost_usd": step.cost_usd if step.cost_usd is not None else float("nan"),
             "latency_ms": step.latency_ms,
             "at": now.replace(microsecond=0),
         }
@@ -91,7 +91,8 @@ def ask_row(ask_id: str, run_id: str, plot_id: str, outcome: Outcome, now: datet
 def answered_ask_row(row: Mapping, value: float, now: datetime) -> dict:
     if row["status"] != "open":
         raise ValueError(f"ask {row['ask_id']} is already {row['status']}")
-    return {**{key: as_utc(field) for key, field in row.items()}, "status": "answered", "value": value, "answered_at": now.replace(microsecond=0), "updated_at": now}
+    updated = max(as_utc(now), as_utc(row["updated_at"]) + timedelta(milliseconds=1))
+    return {**{key: as_utc(field) for key, field in row.items()}, "status": "answered", "value": value, "answered_at": now.replace(microsecond=0), "updated_at": updated}
 
 
 def expired_ask_row(row: Mapping, now: datetime) -> dict:

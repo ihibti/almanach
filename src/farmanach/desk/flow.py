@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
@@ -84,8 +85,14 @@ def call(
     problem = ""
     for _ in (1, 2):
         with tracer.step(agent, "generation", input=messages, model=model) as handle:
-            reply = llm.complete(model, messages)
-            cost = cost_usd(model, reply.tokens_in, reply.tokens_out)
+            started = time.monotonic()
+            try:
+                reply = llm.complete(model, messages)
+            except Exception as error:
+                handle.done(error="model call failed")
+                steps.append(Step(agent, model, {"problem": "model call failed"}, 0, 0, int((time.monotonic() - started) * 1000), False))
+                raise Escalation(agent, "model call failed") from error
+            cost = reply.cost_usd if reply.cost_usd is not None else cost_usd(model, reply.tokens_in, reply.tokens_out)
             try:
                 parsed = parse(agent, reply.text)
                 problem = (check(parsed) if check else None) or ""
@@ -180,5 +187,5 @@ def deliberate(
         return result(action, hinge_factor, reason, "probe_reading" if action == "ask" else "", draft.model_dump())
     except Escalation as escalation:
         ungrounded = escalation.agent == "agronomist" and "absent from the runbook" in escalation.problem
-        reason = "ungrounded finding" if ungrounded else f"malformed output from {escalation.agent}"
+        reason = "ungrounded finding" if ungrounded else f"model call failed for {escalation.agent}" if escalation.problem == "model call failed" else f"malformed output from {escalation.agent}"
         return result("ask", f"the {escalation.agent} could not give a usable answer", reason, "review")

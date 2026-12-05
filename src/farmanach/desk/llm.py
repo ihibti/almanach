@@ -12,6 +12,15 @@ from farmanach.config import settings
 MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions"
 RETRY_STATUS = (429, 500, 502, 503, 504)
 ORCHESTRATOR_EFFORT = "low"
+# shortcut: standard global prices and the medium alias as of 2026-12-05; refresh when Mistral changes either.
+PRICES = {"mistral-large-4-0": (0.7, 0.07, 2.1), "mistral-medium-latest": (1.5, 0.15, 7.5)}
+
+
+def estimate_cost(model: str, tokens_in: int, tokens_out: int, cached: int) -> float | None:
+    rates = PRICES.get(model)
+    if rates is None or not 0 <= cached <= tokens_in:
+        return None
+    return ((tokens_in - cached) * rates[0] + cached * rates[1] + tokens_out * rates[2]) / 1_000_000
 
 
 @dataclass(frozen=True)
@@ -20,6 +29,7 @@ class Reply:
     tokens_in: int = 0
     tokens_out: int = 0
     latency_ms: int = 0
+    cost_usd: float | None = None
 
 
 class LLM(Protocol):
@@ -54,9 +64,13 @@ class MistralLLM:
         response.raise_for_status()
         body = response.json()
         usage = body.get("usage", {})
+        tokens_in = int(usage.get("prompt_tokens", 0))
+        tokens_out = int(usage.get("completion_tokens", 0))
+        cached = int((usage.get("prompt_tokens_details") or {}).get("cached_tokens", 0))
         return Reply(
             text=reply_text(body["choices"][0]["message"]["content"]),
-            tokens_in=int(usage.get("prompt_tokens", 0)),
-            tokens_out=int(usage.get("completion_tokens", 0)),
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
             latency_ms=int((time.monotonic() - started) * 1000),
+            cost_usd=estimate_cost(model, tokens_in, tokens_out, cached) if usage and usage.get("service_tier", "standard") == "standard" else None,
         )

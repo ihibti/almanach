@@ -61,6 +61,8 @@ class LangfuseHandle:
         if error:
             fields["level"] = "ERROR"
             fields["status_message"] = error
+        if cost_usd is not None:
+            fields["cost_details"] = {"total": cost_usd}
         self.observation.update(**fields)
 
 

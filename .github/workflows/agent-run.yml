@@ -1,0 +1,42 @@
+name: Run farm agents
+
+on:
+  workflow_dispatch:
+    inputs:
+      farm_id:
+        description: Farm ID already loaded in ClickHouse
+        required: true
+        default: demo-mont-de-marsan
+      cutoff:
+        description: Forecast cutoff date (YYYY-MM-DD)
+        required: true
+        default: '2025-06-18'
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLICKHOUSE_HOST: ${{ secrets.CLICKHOUSE_HOST }}
+      CLICKHOUSE_PORT: ${{ secrets.CLICKHOUSE_PORT }}
+      CLICKHOUSE_USER: ${{ secrets.CLICKHOUSE_USER }}
+      CLICKHOUSE_PASSWORD: ${{ secrets.CLICKHOUSE_PASSWORD }}
+      CLICKHOUSE_DATABASE: ${{ secrets.CLICKHOUSE_DATABASE }}
+      MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+      LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+      LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+      LANGFUSE_HOST: ${{ secrets.LANGFUSE_HOST }}
+      HF_HUB_DISABLE_XET: '1'
+      FARM_ID: ${{ inputs.farm_id }}
+      CUTOFF: ${{ inputs.cutoff }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - name: Download Timestral 28M
+        run: uv run python -c "from huggingface_hub import snapshot_download; snapshot_download('mistralai/Timestral-28M', local_dir='models/Timestral-28M')"
+      - name: Run traced decision
+        run: uv run farmanach desk --farm "$FARM_ID" --cutoff "$CUTOFF"

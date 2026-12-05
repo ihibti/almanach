@@ -4,11 +4,12 @@ from datetime import date, datetime
 import pytest
 
 from farmanach.core.round import FarmDecision
-from farmanach.desk.flow import deliberate, grounding_share
-from farmanach.desk.llm import Reply, reply_text
+from farmanach.db import as_utc
+from farmanach.desk.flow import Step, deliberate, grounding_share
+from farmanach.desk.llm import Reply, estimate_cost, reply_text
 from farmanach.desk.roles import agent_of
 from farmanach.desk.rows import answered_ask_row, ask_row, expired_ask_row, decision_rows, forecast_summary, outbox_row, output_rows, round_plan
-from farmanach.desk.trace import NullTracer
+from farmanach.desk.trace import LangfuseHandle, NullTracer
 
 MODELS = {"orchestrator": "large", "subagent": "medium"}
 GOOD = {
@@ -72,6 +73,36 @@ def test_every_agent_runs_once_and_the_orchestrator_uses_the_large_model():
     assert outcome.draft["title"] == "Start the round"
 
 
+def test_cost_estimate_uses_cached_input_and_known_model_rates():
+    assert estimate_cost("mistral-large-4-0", 1000, 100, 200) == pytest.approx((800 * .7 + 200 * .07 + 100 * 2.1) / 1_000_000)
+    assert estimate_cost("unrecognized-model", 1000, 100, 0) is None
+
+
+def test_cost_is_recorded_in_clickhouse_row_and_trace():
+    step = Step("forecaster", "mistral-medium-latest", {}, 1000, 100, 10, True, 0.00225)
+    row = output_rows([step], "run", "trace", datetime(2025, 6, 18))[0]
+    assert row["cost_usd"] == 0.00225
+    class Observation:
+        def update(self, **fields):
+            self.fields = fields
+    observation = Observation()
+    LangfuseHandle(observation).done(tokens_in=1000, tokens_out=100, cost_usd=step.cost_usd)
+    assert observation.fields["cost_details"] == {"total": 0.00225}
+
+
+def test_replay_backtest_evidence_excludes_same_and_future_seasons(monkeypatch):
+    from farmanach.desk import run
+    queries = []
+    monkeypatch.setattr(run, "read_farm", lambda *a: (10., [{"plot_id": "p1", "cell_id": 1, "area_ha": 10.}]))
+    monkeypatch.setattr(run, "read_probabilities", lambda *a: ({1: [.2] * 14}, ["f1"]))
+    monkeypatch.setattr(run, "read_quantiles", lambda *a: [])
+    monkeypatch.setattr(run, "query_rows", lambda sql, params: queries.append((sql, params)) or [])
+    run.gather("farm", date(2025, 6, 18), "28M", None, NullTracer())
+    query, params = next((sql, params) for sql, params in queries if "backtest_scores" in sql)
+    assert "season < %(season)s" in query
+    assert params["season"] == 2025
+
+
 def test_ungrounded_finding_is_retried_once_then_escalates_to_a_review_ask():
     bad = {**GOOD["agronomist"], "cited_keys": ["made_up"]}
     outcome = deliberate(facts(), FakeLLM(agronomist=[bad, bad]), MODELS, NullTracer(), "agents", check(False)[0])
@@ -89,6 +120,15 @@ def test_ungrounded_finding_corrected_on_retry_proceeds():
 def test_malformed_json_retries_once_then_asks_for_review():
     outcome = deliberate(facts(), FakeLLM(forecaster=["not json", "{still not"]), MODELS, NullTracer(), "agents", check(False)[0])
     assert (outcome.action, outcome.ask_kind, outcome.reason) == ("ask", "review", "malformed output from forecaster")
+
+
+def test_model_timeout_escalates_to_review():
+    class FailedLLM:
+        def complete(self, model, messages):
+            raise TimeoutError("unavailable")
+    outcome = deliberate(facts(), FailedLLM(), MODELS, NullTracer())
+    assert (outcome.action, outcome.ask_kind, outcome.reason) == ("ask", "review", "model call failed for forecaster")
+    assert outcome.steps[0].accepted is False
 
 
 def test_no_critic_mode_skips_the_critic_and_the_reading_check():
@@ -182,6 +222,7 @@ def test_rows_written_for_an_ask_then_its_answer():
     assert (ask["status"], ask["kind"], ask["reason"], ask["value"]) == ("open", "probe_reading", "r", None)
     answered = answered_ask_row(ask, 0.2, NOW)
     assert (answered["status"], answered["value"]) == ("answered", 0.2)
+    assert as_utc(answered["updated_at"]) > as_utc(ask["updated_at"])
     with pytest.raises(ValueError, match="already answered"):
         answered_ask_row(answered, 0.2, NOW)
     assert (expired_ask_row(ask, NOW)["status"], expired_ask_row(ask, NOW)["value"]) == ("expired", None)
