@@ -5,6 +5,7 @@ import { ChatDrawer } from './components/ChatDrawer'
 import { DecisionCard } from './components/Decision'
 import { DeskRun } from './components/DeskRun'
 import { FarmMap } from './components/FarmMap'
+import { Future } from './components/Future'
 import { NationalMap } from './components/NationalMap'
 import { Forecast } from './components/Forecast'
 import { Outbox, planText } from './components/Outbox'
@@ -246,6 +247,7 @@ export default function App() {
             Tout remettre à zéro
           </button>
         </p>
+        <Future />
       </main>
 
       {attachments.length > 0 && !chat.open && (

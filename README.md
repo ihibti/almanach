@@ -23,6 +23,30 @@ Everything in this repository was written during the event. What runs today:
 - **Trace:** every agent run is a Langfuse trace with scores; every forecast, decision, ask and work order is a row in ClickHouse.
 - **Page:** a React page for the grower under `front/`, with a national map of the cells at risk within 7 days.
 
+## What is not finished
+
+- **Rain is not an input of the forecast.** Timestral sees the soil-water history only; the agents read the rain forecast as evidence. Feeding it to the model cut the error at 7 days by 19 % on 60 cells but made the range too narrow (coverage 0.83 to 0.63), so it stayed out.
+- **The reel is made up.** The parcels and the soil are real; the equipment (one reel, 12 hectares a day) is a synthetic operations log.
+- **One farm, one crop, one decision.** The trigger is fixed for maize and does not follow the growth stage.
+- **The probe reading is typed by hand.** No sensor feeds the tool.
+- **Soil constants are per 8 km cell,** not per plot.
+- **The agents were compared with the plain rule on 38 dates of one season on one farm.** That is too small to say they are better.
+- **Two weeks ahead is weak in some years:** the decision value falls to 0.15 at 14 days in held-out 2026, and in wet 2024 persistence beats Timestral at 7 days in two regions.
+- **Nothing leaves the building.** An approved work order is a row in ClickHouse; nothing is sent to a phone, no run is scheduled each morning, and water restrictions or pumping quotas are not read.
+
+## What comes next
+
+The same loop (forecast with a range, a sourced rule, agents that ask when a fact would change the answer, everything stored and scored) takes more inputs and more decisions. In order of how close each one is:
+
+| Next step | Data | What it changes | Where we stand |
+|---|---|---|---|
+| **Rain forecast inside the model** | ECMWF forecasts, already archived in ClickHouse for 201 cells | A sharper forecast at 7 to 14 days, where we are weakest | Measured today: error 0.043 to 0.035 at 7 days; the range must be recalibrated from the stored backtest before it is trusted |
+| **Connected probes** | Tensiometers and capacitive probes on the plots | A reading every morning instead of a question to the grower; the forecast restarts from the measured soil | The mechanism is built and used in the demo with a typed reading |
+| **Tractor and reel telemetry** | ISOBUS, J1939 and GNSS logs from the machines | The round stops being an assumption: real hectares per day, where the reel is, breakdowns. Across a machinery cooperative (10,374 in France), one plan for equipment shared by several farms | No open dataset is large enough (the biggest we found: 5 tractors, 1,245 hours), so this needs a partner cooperative |
+| **Nitrogen and soil minerals** | Drainage and runoff, which sit in the same 205.7 million row SIM2 table; soil analyses (GIS Sol BDAT, RMQS, LUCAS topsoil) | A second decision: do not spread nitrogen just before the soil drains and washes it out. Soil analyses also give each plot its own water capacity instead of one value per 8 km cell | Not started; the drainage series is loaded and can be forecast and scored with the code that scores soil water |
+| **Other crops and growth stages** | Temperature from SIM2 for degree-days; one sourced runbook per crop | The trigger follows the stage of the crop; the same desk for wheat, sunflower, vines | The runbook format takes a new crop without code |
+| **The whole basin, for water managers** | The national sweep: 9,892 cells, every second day; drought decrees (VigiEau) | Next week's irrigation demand by basin, and restrictions as a constraint on each farm's plan | The map is on the page. Already readable from the stored forecasts for 2025, cells above the threshold within a week: 1 May 2,215, 15 May 3,983, 31 May 6,046, 10 June 6,470, 18 June 7,904, 30 June 9,578 (of 9,892). |
+
 ## Run it
 
 Secrets go in `.env` at the repository root (see `.env.example`).

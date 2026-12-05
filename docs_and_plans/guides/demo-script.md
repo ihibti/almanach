@@ -39,6 +39,10 @@ If the page fails, record on `http://localhost:8000/`: the same three steps on o
 | 2:30 | `backtest-results.md`, the three season tables. | "Three seasons, every cell, 13 million stored forecasts, each season scored in five seconds of SQL. Held-out 2026: error 0.050 against 0.064 for persistence at seven days, and the decision is worth 0.56 of perfect foresight. The misses: at 14 days in 2026 that falls to 0.15, and in wet 2024 persistence beats Timestral at seven days in two regions." |
 | 2:50 | Back to the page, **20 June**: "Commencer l'arrosage samedi 21 juin". Tick "Montrer ce qui s'est réellement passé ensuite". | "Two days later no question is needed: start on the 21st. The soil really crossed the line on 28 June." |
 
+## Closing line (15 seconds, over the block "Et demain" at the bottom of the page)
+
+"Today it is one decision on one farm. The same loop takes more inputs: the rain forecast inside the model, which already cut our error by a fifth; connected probes instead of a typed reading; the tractor's own data, so the round is measured and shared machinery can be planned across farms; and drainage, which is already in our table, to time nitrogen so it is not washed out. What is not finished is listed in the README."
+
 ## Numbers, and where each comes from
 
 | Number | Source |

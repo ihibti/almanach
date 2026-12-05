@@ -1,0 +1,8 @@
+.future { margin-top: var(--gap); }
+.future-list { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 14px 0 0; padding: 0; }
+.future-list li { display: grid; align-content: start; gap: 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; }
+.future-list b { font-size: 14px; font-weight: 600; }
+.future-data { font-family: var(--mono); font-size: 11px; opacity: 0.75; }
+.future-state { margin-top: 2px; color: var(--accent); font-size: 12px; }
+@media (max-width: 1100px) { .future-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .future-list { grid-template-columns: 1fr; } }
