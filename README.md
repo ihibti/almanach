@@ -1,6 +1,6 @@
 # Farmanach
 
-A farm advisory desk that acts before the problem shows up. Timestral forecasts the state of each plot (root-zone water, minimum temperature) with a range around every day. Agents led by Mistral Large 4 turn those ranges into a prescription an agronomist would sign: irrigate or hold, protect against frost or not, stay off the field or go. When the range is too wide to decide, the agent asks the grower for a measurement instead of guessing.
+A farm advisory desk that acts before the problem shows up, built around one decision: when to start irrigating maize. Timestral forecasts each plot's root-zone water two weeks ahead, with a range around every day. Agents led by Mistral Large 4 combine that range with the rain forecast, the crop stage, the cost of a pass and the capacity of the irrigation equipment into a start date an agronomist would sign. When the range is too wide to decide, the agent asks the grower to read the soil probes instead of guessing.
 
 Built on 2026-12-05 at "Ahead of Time", the Mistral and ClickHouse hackathon in Paris (open track, farming).
 
@@ -15,6 +15,7 @@ Design draft, no product code yet. Everything in this repository was written dur
 | `docs_and_plans/guides/event-brief.md` | Rules, scoring and stack of the hackathon |
 | `docs_and_plans/guides/data-sources.md` | Every data source we checked today, with working URLs and gotchas |
 | `docs_and_plans/guides/agronomic-runbook.md` | Sourced thresholds that map a forecast to an action |
+| `docs_and_plans/guides/scenario-experiments.md` | The measurements that chose the scenario: three candidates on 300 cells |
 | `docs_and_plans/work/doing/2026-12-05-almanach-design.md` | The design, the storage contract and the five workstreams |
 
 ## Local setup

@@ -20,7 +20,7 @@ This is Météo-France's operational model analysis on an 8 km grid. It is model
 - **Rolling file:** `QUOT_SIM2_latest.csv.gz` in the same directory, last 60 days, 20.6 MB.
 - **Grid mapping:** `coordonnees_grille_safran_lambert-2-etendu.csv` in the same directory maps `LAMBX`/`LAMBY` to lat/lon. It uses decimal commas.
 - **Layout:** `;` delimiter, header row, key `LAMBX` + `LAMBY` + `DATE` (YYYYMMDD).
-- **Columns:** `LAMBX;LAMBY;DATE;PRENEI;PRELIQ;T;FF;Q;DLI;SSI;HU;EVAP;ETP;PE;SWI;…;WG_RACINE;WGI_RACINE;TINF_H;TSUP_H`.
+- **Columns (29):** `LAMBX;LAMBY;DATE;PRENEI;PRELIQ;T;FF;Q;DLI;SSI;HU;EVAP;ETP;PE;SWI;SSWI_10J;DRAINC;RUNC;RESR_NEIGE;RESR_NEIGE6;HTEURNEIGE;HTEURNEIGE6;HTEURNEIGEX;SNOW_FRAC;ECOULEMENT;WG_RACINE;WGI_RACINE;TINF_H;TSUP_H`.
 - **The ones we need:**
   - `SWI`: soil wetness index.
   - `WG_RACINE`: root-zone water, m³/m³.
@@ -28,13 +28,36 @@ This is Météo-France's operational model analysis on an 8 km grid. It is model
   - `T`: daily mean temperature, °C.
   - `PRELIQ`, `PRENEI`: liquid and solid precipitation, mm.
   - `ETP`: potential evapotranspiration, mm.
-  - `HU`: humidity (unit UNVERIFIED).
+  - `HU`: relative humidity, % (7.5 to 100 in the latest file).
 - **Sample row:** `600;24010;20261006;0.0;22.7;16.4;…;0.6;21.7;0.280;…;0.213;0.000;15.2;17.2`.
 - **Gotchas:**
   - Water fluxes cover 06 to 06 UTC; temperature covers 00 to 00 UTC.
   - Rows are ordered by cell then date, so a date slice means reading the whole file.
   - The last four yearly files are rewritten twice a month (the 2026 file was modified on 2026-12-02).
   - There is no depth resolution, only the root zone, and no soil temperature.
+
+**Field definitions from the SIM2 documentation**
+
+Sources: https://static.data.gouv.fr/resources/donnees-changement-climatique-sim-quotidienne/20260331-150448/sim-quotidienne-parametres-20260331.pdf and https://static.data.gouv.fr/resources/donnees-changement-climatique-sim-quotidienne/20261105-160056/donnees-climatologiques-presentation-spi-sswi-20261105.pdf
+
+| Field | Definition |
+|---|---|
+| `SWI` | (w − w_wilt) / (w_fc − w_wilt), soil water integrated over roughly the top 2 m; daily mean 06 to 06 UTC. Documented as %, but the file holds fractions such as 0.280 |
+| `WG_RACINE` | Liquid water content of the root layer at 06 UTC, m³/m³ |
+| `HU` | Relative humidity, daily mean 00 to 00 UTC, % |
+| `TINF_H` | Minimum of the 24 hourly temperatures from 18 to 18 UTC, °C |
+
+**Checked on the data itself (2026-12-05, parsed locally)**
+
+- **Latest file:** 593,520 rows, 9,892 cells, 60 dates from 2026-10-06 to 2026-12-04; it downloads in about 5 s.
+- **`SWI` against `WG_RACINE`:** linear per cell over those 60 days, median R² 0.995 (78% of cells above 0.99). The implied wilting point has a median of 0.18 m³/m³ and the implied field capacity 0.33 m³/m³. A volumetric probe reading can therefore be converted to `SWI` with per-cell coefficients fitted in SQL.
+- **Field access on 2026-12-04:** median `SWI` 0.67; 25% of cells above 0.85 and 10% above 0.95.
+- **Irrigation trigger in 2025 (`SWI` < 0.45, maize):**
+  - The median cell is below the trigger on 89% of June to August days, and 38% of cells are below it all summer. A daily "below the trigger" rule would fire almost constantly.
+  - The first crossing of the season falls in May for 4,397 cells and in June for 4,074. Season onset is the decision the data supports.
+  - Only 4.9% of dry summer cell-days are back above the trigger within 7 days, so "skip the pass, rain will refill" is rare on this index.
+  - The side of the trigger changes within 7 days on 10% of days in May and 13% in June, against 4% in July.
+- **Frost nights in spring 2025 (cells with `TINF_H` below −2.8 °C, all of France, mountains included):** 1,344 on 17 March, 323 on 1 April, 300 on 17 April.
 
 ## Open-Meteo Previous Runs (archived forecasts)
 

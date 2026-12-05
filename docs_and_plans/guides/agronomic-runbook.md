@@ -98,7 +98,56 @@ Not found: wheat degree days to maturity; French maize degree-day totals (base 6
 | Grain drying | £2.22/t per moisture point | 2022 | https://www.daera-ni.gov.uk/news/planning-grain-storage |
 | Wheat value | 73.7 q/ha × 239 €/t ≈ 1,760 €/ha (derived) | 2025–2026 | https://www.terre-net.fr/revenus-agricoles/article/887397/bilan-des-recoltes-2025-un-manque-a-gagner-de-plus-de-60-ha |
 
-Not found: vineyard and orchard value per hectare; the cost of a delayed cereal harvest.
+Not found: orchard value per hectare; the cost of a delayed cereal harvest. Vineyard value is in section 8.
+
+## 8. Losses for the cost-loss ratio
+
+| Item | Figure | Condition | Source |
+|---|---|---|---|
+| Wine production value | 10.9 bn € on 766,674 ha, about 14,200 €/ha (derived national average) | France 2024, provisional | https://www.franceagrimer.fr/sites/default/files/2025-12/20251121_CC%20VITI%20VINICOLE%20%202025.pdf |
+| Vineyard net value added, €/ha | Champagne-Ardenne 60,030; Bourgogne 25,312; Alsace 8,048; Pays de la Loire 5,710; Aquitaine 2,489; Languedoc-Roussillon 1,091 | FADN 2024; value added, not revenue | https://www.vinetur.com/en/amp/20260811105497/the-top-10-most-profitable-wine-regions-in-france.html |
+| Harvest lost to frost | 28–32% nationally, 1.5–2 bn € shortfall; about 50% in Bourgogne-Beaujolais-Jura, 40% in Languedoc-Roussillon, 30% in Nouvelle-Aquitaine and Rhône-Provence, 10% in Champagne and Alsace | April 2021, FranceAgriMer estimate of 22 April 2021 | https://www.reussir.fr/gel-28-32-de-pertes-de-recolte-pour-la-viticulture-francaise-en-2021-dapres-les-premieres |
+| Maize yield per irrigation pass | more than 10 q/ha per 30 mm pass | 2025, a drought and heatwave year | https://www.arvalis.fr/infos-techniques/mais-grain-une-campagne-2025-entre-secheresse-et-canicules |
+| Maize yield per 10 mm | 3–7 q/ha | sponsored content, 2019 | https://www.terre-net.fr/partenaire/guide-technique-abc-du-mais/article/piloter-l-irrigation-des-champs-de-mais-2902-147847.html |
+| Maize price | 248.50 €/t | rendu Bordeaux, 5 November 2026 | https://www.reussir.fr/articles/marche-des-oleagineux-du-5-novembre-2026-les-cours-des-cereales-toujours-la-baisse |
+| Maize critical window | 15 leaves to 10–15 days after female flowering | where to concentrate limited water | https://www.arvalis.fr/infos-techniques/mais-comment-adapter-lirrigation-en-cas-de-ressources-en-eau-limitees |
+| Compaction yield loss | maize 5–30%; wheat 5–25%; potato 5–30% | compacted zones; about half the wheat sites showed no loss | https://www.terre-net.fr/materiels-agricoles/article/862905/quels-sont-les-effets-du-tassement-sur-les-rendements-des-cultures |
+| Compaction cost, potato | 800–1,800 €/ha | marketable yield down 7–15% | same |
+
+Derived: a skipped 30 mm pass on maize loses at least 1.0 t/ha × 248.50 € ≈ 250 €/ha, so cost over loss is about 40 / 250 = 0.16. With the sponsored range it is 225 to 520 €/ha.
+
+Not found: revenue per hectare by appellation; a Champagne grape price; an Arvalis yield loss per day or per mm of stress at flowering.
+
+## 9. Wetting dry soil ahead of a frost night
+
+Source: FAO frost protection guide, chapter 6, https://www.fao.org/4/y7223e/y7223e0c.htm
+
+| Figure | Condition |
+|---|---|
+| Wet 1 to 2 days ahead | lets gravitational water drain |
+| Top 0.3 m near field capacity | no advantage in going deeper |
+| 25 mm (sandy) to 50 mm (clay) | typical amount |
+
+Not found: a temperature benefit in degrees. Do not claim one.
+
+## 10. Vine bud burst normals
+
+| Region | Date | Condition | Source |
+|---|---|---|---|
+| Champagne | 13 April | ten-year mean, all varieties | https://www.fredon.fr/grand-est/sites/default/files/BSV%20Viti%20CA/BSV01_VITI_CHA_S14_2020.pdf |
+| Champagne | 14 April | ten-year mean | https://draaf.grand-est.agriculture.gouv.fr/IMG/pdf/alsace_viticulture_no1_du_13-04-23.pdf |
+| Bordeaux | 6 April | ten-year normal on reference plots | https://ugcb.net/wp-content/uploads/2025/04/Note-du-millesime-2024-VF-ISVV.pdf |
+
+Not found: Alsace, Bourgogne, Val de Loire and Languedoc; first-leaf dates for any region.
+
+## 11. Crop coefficients (FAO-56, table 12)
+
+Source: https://www.fao.org/4/x0490e/x0490e0b.htm
+
+| Crop | Kc ini / mid / end | Condition |
+|---|---|---|
+| Maize, grain | 0.3 / 1.20 / 0.60–0.35 | Kc ini is the cereals group value; 0.35 if dried in the field |
+| Potato | 0.5 / 1.15 / 0.75 | Kc ini is the roots and tubers group value; end 0.40 with vine kill |
 
 ## Weak or contradictory
 
