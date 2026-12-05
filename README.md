@@ -6,7 +6,28 @@ Built on 2026-12-05 at "Ahead of Time", the Mistral and ClickHouse hackathon in 
 
 ## Status
 
-Design draft, no product code yet. Everything in this repository was written during the event.
+Everything in this repository was written during the event. What runs today:
+
+- **Data:** the SIM2 soil water grid of Météo-France (9,892 cells, daily) in ClickHouse, with soil constants per cell and archived ECMWF rain forecasts for the demo farm.
+- **Forecast:** Timestral forecasts the soil wetness index 14 days ahead for every cell; a season of forecasts is scored in ClickHouse against persistence (`docs_and_plans/guides/backtest-results.md`).
+- **Decision:** a cost-loss rule over the reel's round gives start, wait or ask; agents on Mistral (Large 4 for the final call) check it, ask the grower for a probe reading when a reading would change the action, and draft the work order (`docs_and_plans/guides/agent-desk.md`).
+- **Trace:** every agent run is a Langfuse trace with scores; every forecast, decision, ask and work order is a row in ClickHouse.
+- **Page:** a React page for the grower under `front/`.
+
+## Run it
+
+Secrets go in `.env` at the repository root (see `.env.example`).
+
+```
+uv sync
+uv run pytest -q
+uv run farmanach init-db
+uv run farmanach seed
+uv run farmanach desk --farm demo-mont-de-marsan --cutoff 2025-06-18
+uv run uvicorn farmanach.api:app --port 8000
+```
+
+The page: `cd front`, then `npm install` and `npm run dev`.
 
 ## Where things are
 
@@ -17,6 +38,10 @@ Design draft, no product code yet. Everything in this repository was written dur
 | `docs_and_plans/guides/agronomic-runbook.md` | Sourced thresholds that map a forecast to an action |
 | `docs_and_plans/guides/scenario-experiments.md` | The measurements that chose the scenario: three candidates on 300 cells |
 | `docs_and_plans/work/doing/2026-12-05-farmanach-design.md` | The design, the storage contract and the five workstreams |
+| `docs_and_plans/work/doing/2026-12-05-farmanach-plan.md` | The implementation plan and who owns what |
+| `docs_and_plans/guides/backtest-results.md` | Forecast and decision scores, per lead and per region |
+| `docs_and_plans/guides/agent-desk.md` | How the agents decide, what is enforced in code, what is stored |
+| `seed/` | The demo farm: 20 real maize parcels near Mont-de-Marsan with forecasts and table decisions |
 
 ## Local setup
 

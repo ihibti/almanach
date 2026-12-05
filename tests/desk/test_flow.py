@@ -7,7 +7,7 @@ from farmanach.core.round import FarmDecision
 from farmanach.desk.flow import deliberate, grounding_share
 from farmanach.desk.llm import Reply, reply_text
 from farmanach.desk.roles import agent_of
-from farmanach.desk.rows import answered_ask_row, ask_row, decision_rows, forecast_summary, outbox_row, output_rows, round_plan
+from farmanach.desk.rows import answered_ask_row, ask_row, expired_ask_row, decision_rows, forecast_summary, outbox_row, output_rows, round_plan
 from farmanach.desk.trace import NullTracer
 
 MODELS = {"orchestrator": "large", "subagent": "medium"}
@@ -182,6 +182,7 @@ def test_rows_written_for_an_ask_then_its_answer():
     assert (answered["status"], answered["value"]) == ("answered", 0.2)
     with pytest.raises(ValueError, match="already answered"):
         answered_ask_row(answered, 0.2, NOW)
+    assert (expired_ask_row(ask, NOW)["status"], expired_ask_row(ask, NOW)["value"]) == ("expired", None)
 
 
 def test_outbox_row_carries_the_rule_and_table_actions():

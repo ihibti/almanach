@@ -15,8 +15,9 @@ from farmanach.core.table_run import hindsight_action, plot_forecasts, read_farm
 from farmanach.db import insert_rows, latest_rows, query_rows
 from farmanach.desk.flow import Outcome, deliberate
 from farmanach.desk.llm import LLM, MistralLLM
-from farmanach.desk.rows import answered_ask_row, ask_row, decision_rows, forecast_summary, outbox_row, output_rows, round_plan
+from farmanach.desk.rows import answered_ask_row, ask_row, expired_ask_row, decision_rows, forecast_summary, outbox_row, output_rows, round_plan
 from farmanach.desk.trace import LangfuseTracer, Tracer
+from farmanach.views import decided_outbox_row
 from farmanach.forecast.service import forecast_cutoff
 
 INPUTS = "history"
@@ -239,3 +240,15 @@ def answer_ask(ask_id: str, value: float, llm: LLM | None = None, tracer: Tracer
     forecast_run = forecast_cutoff(cutoff, model_size=model_size, cell_ids=sorted({int(plot["cell_id"]) for plot in plots}), overrides={cell_id: swi}, anchored_by=ask_id)
     insert_rows("asks", [answered_ask_row(ask, value, now_utc())])
     return run_farm(farm_id, cutoff, mode=mode, llm=llm, tracer=tracer, model_size=model_size, reading=Reading(ask_id, cell_id, value, swi, forecast_run))
+
+
+def clear_inbox(farm_id: str) -> tuple[int, int]:
+    database = settings().clickhouse_database
+    now = now_utc()
+    asks = [row for row in latest_rows("asks", "ask_id", f"plot_id IN (SELECT plot_id FROM {database}.plots FINAL WHERE farm_id = %(farm)s)", {"farm": farm_id}) if row["status"] == "open"]
+    orders = [row for row in latest_rows("outbox", "item_id", "farm_id = %(farm)s", {"farm": farm_id}) if row["status"] == "pending"]
+    if asks:
+        insert_rows("asks", [expired_ask_row(row, now) for row in asks])
+    if orders:
+        insert_rows("outbox", [decided_outbox_row(row, "rejected", "cleared before the demo", now) for row in orders])
+    return len(asks), len(orders)

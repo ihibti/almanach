@@ -49,6 +49,14 @@ def build_parser() -> argparse.ArgumentParser:
     table.add_argument("--farm", required=True)
     table.add_argument("--cutoff", type=parse_date, required=True)
     table.add_argument("--model-size", default="5M")
+
+    desk = commands.add_parser("desk", help="run the agents on one farm for one date and print the decision")
+    desk.add_argument("--farm", required=True)
+    desk.add_argument("--cutoff", type=parse_date, required=True)
+    desk.add_argument("--mode", default="agents", choices=("agents", "agents_no_critic"))
+
+    inbox = commands.add_parser("clear-inbox", help="close a farm's open asks and pending work orders, before a demo")
+    inbox.add_argument("--farm", required=True)
     return parser
 
 
@@ -109,8 +117,26 @@ def run_seed(args: argparse.Namespace) -> None:
         print(f"{table_name}: {count} rows")
 
 
+def run_desk(args: argparse.Namespace) -> None:
+    from farmanach.desk.run import run_farm
+
+    result = run_farm(args.farm, args.cutoff, mode=args.mode)
+    print(f"{result.action} (cost-loss rule: {result.rule_action}, table: {result.table_action})")
+    print(f"reason: {result.reason}")
+    print(f"message: {result.title}. {result.message}")
+    print(f"run {result.run_id} | ask {result.ask_id} | work order {result.outbox_id}")
+    print(f"trace: {result.trace_url}")
+
+
+def run_clear_inbox(args: argparse.Namespace) -> None:
+    from farmanach.desk.run import clear_inbox
+
+    asks, orders = clear_inbox(args.farm)
+    print(f"closed {asks} open asks and {orders} pending work orders")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    handlers = {"sweep": run_sweep, "backtest": run_backtest_command, "table": run_table_command, "init-db": run_init_db, "seed": run_seed}
+    handlers = {"sweep": run_sweep, "backtest": run_backtest_command, "table": run_table_command, "init-db": run_init_db, "seed": run_seed, "desk": run_desk, "clear-inbox": run_clear_inbox}
     handlers[args.command](args)
     return 0

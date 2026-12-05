@@ -94,6 +94,10 @@ def answered_ask_row(row: Mapping, value: float, now: datetime) -> dict:
     return {**{key: as_utc(field) for key, field in row.items()}, "status": "answered", "value": value, "answered_at": now.replace(microsecond=0), "updated_at": now}
 
 
+def expired_ask_row(row: Mapping, now: datetime) -> dict:
+    return {**{key: as_utc(field) for key, field in row.items()}, "status": "expired", "updated_at": now}
+
+
 def outbox_row(item_id: str, run_id: str, farm_id: str, outcome: Outcome, plan: Mapping, trace_id: str, now: datetime) -> dict:
     payload = {
         "action": outcome.action,
