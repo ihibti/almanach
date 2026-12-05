@@ -62,9 +62,9 @@ This section overrides plan v1 below wherever they differ. It comes out of the r
 | 14:30 | BC | National sweep for the 2025 dates stored; scores for 2025 in `backtest_scores` |
 | 14:40 | D, E | Whole loop on 18 June: agent run, ask, answer with a reading, work order, approval on the page |
 | 14:50 | BC | 2026 holdout swept and scored |
-| 15:00 | all | Feature stop. E has the demo script. |
-| 15:30 | all | Freeze. Video recorded. |
-| 16:00 | E | Submitted |
+| 16:00 | all | Feature stop. E has the demo script. (Deadline pushed back one hour; was 15:00.) |
+| 16:30 | all | Freeze. Video recorded. (Was 15:30.) |
+| 17:00 | E | Submitted (was 16:00) |
 
 ### Stretch, in this order
 
@@ -206,9 +206,9 @@ Value sets: `inputs` is `history` or `history+rain_fc`; `source` is `table`, `ag
 |---|---|
 | 13:30 | Schema applied; `sim2_daily` holds 2023 to 2026; one cutoff forecast stored for all cells; decision core tests pass |
 | 14:15 | Table decisions for the demo farm; one traced agent run; rain forecasts loaded for tier 1 |
-| 15:00 | Backtest table for three seasons; Langfuse experiments; approval page |
-| 15:30 | Code freeze; record the video |
-| 16:00 | Submit the repository, the video and the Langfuse link |
+| 16:00 | Backtest table for three seasons; Langfuse experiments; approval page (was 15:00) |
+| 16:30 | Code freeze; record the video (was 15:30) |
+| 17:00 | Submit the repository, the video and the Langfuse link (was 16:00) |
 
 ---
 
@@ -532,7 +532,7 @@ Fixed behaviour:
 
 - [ ] **Step 1:** Write the three-minute script on the organizers' five steps, with the cutoff, the farm and the numbers to say, including the three misses listed in `scenario-experiments.md`.
 - [ ] **Step 2:** Update `README.md`: how to run the sweep, the backtest and the page; what is real and what is synthetic; what was built today.
-- [ ] **Step 3:** Record the video at 15:30. Submit the repository, the video and the Langfuse project link before 16:00.
+- [ ] **Step 3:** Record the video at 16:30. Submit the repository, the video and the Langfuse project link before 17:00 (deadline pushed back one hour).
 
 ---
 
