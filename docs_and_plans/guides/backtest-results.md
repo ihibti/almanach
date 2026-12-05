@@ -82,7 +82,7 @@ Swept and scored once, after the method was fixed on 2025. 4,293,128 stored fore
 
 ## Season 2024 (a window nobody had looked at)
 
-Run once at 14:47 on the day, directly on the shared service, as a rehearsal of a holdout handed over at judging time: 31 dates, all 9,892 cells, same protocol. One date takes about 71 seconds end to end (read the history from ClickHouse, forecast on a laptop CPU, store the result); scoring the season takes a few seconds in SQL.
+Run once at 14:47 on the day, directly on the shared service, as a rehearsal of a holdout handed over at judging time: 31 dates (every second day from 1 May to 30 June) plus 15 June, swept earlier as a single-date check, so 32 dates and 316,544 forecasts per lead; all 9,892 cells, same protocol. One date takes about 71 seconds end to end (read the history from ClickHouse, forecast on a laptop CPU, store the result); scoring the season takes a few seconds in SQL.
 
 | Lead (days) | Error, Timestral | Error, persistence | Coverage q10 to q90 | Onset cases | Onsets | Brier skill | Value, Timestral | Value, persistence |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -90,6 +90,30 @@ Run once at 14:47 on the day, directly on the shared service, as a rehearsal of 
 | 3 | 0.036 | 0.041 | 0.76 | 300,242 | 2,840 | 0.55 | 0.78 | 0.00 |
 | 7 | 0.061 | 0.066 | 0.81 | 300,242 | 5,971 | 0.47 | 0.70 | 0.00 |
 | 14 | 0.080 | 0.089 | 0.89 | 300,242 | 10,902 | 0.36 | 0.56 | 0.00 |
+
+### By region, 7 days ahead
+
+| Region | Forecasts | Error, Timestral | Error, persistence | Coverage |
+|---|---:|---:|---:|---:|
+| Centre-Val de Loire | 19,712 | 0.077 | 0.078 | 0.73 |
+| Nouvelle-Aquitaine | 42,496 | 0.076 | 0.083 | 0.83 |
+| Pays de la Loire | 16,448 | 0.074 | 0.085 | 0.82 |
+| Grand Est | 28,832 | 0.071 | 0.068 | 0.72 |
+| Bourgogne-Franche-Comté | 23,936 | 0.064 | 0.061 | 0.80 |
+| outside the region outlines | 41,920 | 0.060 | 0.063 | 0.81 |
+| Île-de-France | 5,984 | 0.057 | 0.059 | 0.73 |
+| Occitanie | 36,640 | 0.053 | 0.064 | 0.85 |
+| Auvergne-Rhône-Alpes | 35,392 | 0.053 | 0.057 | 0.89 |
+| Hauts-de-France | 16,192 | 0.053 | 0.056 | 0.73 |
+| Bretagne | 13,696 | 0.052 | 0.060 | 0.79 |
+| Normandie | 15,008 | 0.049 | 0.057 | 0.79 |
+| Corse | 4,448 | 0.047 | 0.059 | 0.86 |
+| Provence-Alpes-Côte d'Azur | 15,840 | 0.047 | 0.061 | 0.87 |
+
+- **A wet season:** 7 days ahead, 2.0 % of the onset cases crossed the trigger (5,971 of 300,242), against 18 % in 2025 (31,817 of 173,612).
+- **Error:** it beats persistence at every lead nationally, but by less than in 2025: 0.061 against 0.066 at 7 days (2025: 0.048 against 0.061). **In two regions persistence wins at 7 days**: Grand Est (0.068 against 0.071) and Bourgogne-Franche-Comté (0.061 against 0.064). These are the only region-season pairs so far where the forecast loses to "nothing changes".
+- **Decision value:** 0.70 of perfect foresight at 7 days and 0.56 at 14 days, between 2025 (0.78, 0.49) and 2026 (0.56, 0.15). With few cells crossing, the cost-loss rule mostly says "wait", and the forecast rarely has to overturn it.
+- **Range:** coverage 0.76 to 0.89 by lead; too narrow in Grand Est (0.72), Centre-Val de Loire, Île-de-France and Hauts-de-France (0.73).
 
 ## Decisions on the demo farm, season 2025
 
