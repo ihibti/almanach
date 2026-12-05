@@ -115,6 +115,22 @@ Run once at 14:47 on the day, directly on the shared service, as a rehearsal of 
 - **Decision value:** 0.70 of perfect foresight at 7 days and 0.56 at 14 days, between 2025 (0.78, 0.49) and 2026 (0.56, 0.15). With few cells crossing, the cost-loss rule mostly says "wait", and the forecast rarely has to overturn it.
 - **Range:** coverage 0.76 to 0.89 by lead; too narrow in Grand Est (0.72), Centre-Val de Loire, Île-de-France and Hauts-de-France (0.73).
 
+## ClickHouse at scale: what was measured on the day
+
+Every time below was measured on 2026-12-05 on the shared ClickHouse Cloud service (26.6) unless marked local. `sim2_daily` is a plain `MergeTree` partitioned by year and sorted by `(cell_id, date)`.
+
+| Operation | Size | Time |
+|---|---|---:|
+| Load SIM2 2022 to 2026 from Météo-France, server-side through `url()` | 5 yearly files, 17.8 M rows | 23 s |
+| Load SIM2 1970 to 2021, 4 years at a time | 52 yearly files, 188 M rows | 158 s |
+| Similar past years for one date, every cell (`sql/030`) | 9,892 cells × up to 55 years, ±15 days | 5.7 to 8.1 s |
+| Years since 1970 in which the demo farm crossed the trigger within 14 days of 18 June (`sql/031`) | reads 1.8 M of 205.7 M rows | 0.03 s |
+| National map for one date (`GET /api/national`) | 9,892 cells with position and region | 0.5 s |
+| Score one season against persistence (`sql/040`) | about 310,000 forecasts per lead, 14 leads | about 5 s |
+| One holdout cutoff end to end: read 730 days, Timestral 5M, store (local, RTX 3050) | 9,892 cells × 14 leads × 21 quantiles | 10 s |
+
+Limits found on the way: years before 1970 do not fit the `Date` column, so the history starts in 1970; two loads of the same years started at the same minute doubled 14 partitions, found by counting rows per year and fixed by reloading each year once; the archived rain forecasts stop at 201 cells because Open-Meteo's daily quota is per IP and the venue shared one.
+
 ## Decisions on the demo farm, season 2025
 
 The 38 replay dates of the demo farm (20 real maize parcels near Mont-de-Marsan, 28M forecasts), every second day from 1 May to 14 July 2025. Produced by `python -m farmanach.desk.experiment`; one row per date in `experiments/agents-2025/results.jsonl`, each with its Langfuse trace id.
