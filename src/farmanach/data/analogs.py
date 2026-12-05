@@ -18,8 +18,10 @@ def statement() -> str:
 
 
 def fill(cutoff: date, k: int = 10, trigger: float = TRIGGER_SWI, window: int = WINDOW_DAYS) -> int:
-    """Writes the k closest earlier years per cell for one cutoff. Idempotent (ReplacingMergeTree). Returns rows for the cutoff."""
+    """Replaces the cutoff's rows with the k closest earlier years per cell. Returns rows for the cutoff."""
     params = {"cutoff": cutoff, "k": k, "trigger": trigger, "window": window}
+    # The ReplacingMergeTree key keeps years that a rerun no longer picks, so clear the cutoff first.
+    client().command("DELETE FROM farmanach.analog_years WHERE cutoff = {cutoff:Date}", parameters={"cutoff": cutoff})
     client().command(statement(), parameters=params, settings={"max_execution_time": 1800})
     return int(client().command(f"SELECT count() FROM farmanach.analog_years FINAL WHERE cutoff = '{cutoff.isoformat()}'"))
 
