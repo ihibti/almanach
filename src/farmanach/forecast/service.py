@@ -82,7 +82,7 @@ def forecast_rows(
 
 
 def contexts_from_rows(rows: Sequence[Mapping], cutoff: date, context_days: int) -> tuple[list[int], np.ndarray]:
-    current = [row for row in rows if row["last_date"] == cutoff]
+    current = [row for row in rows if row["last_date"] == cutoff and len(row["series"]) <= context_days]
     cell_ids = [int(row["cell_id"]) for row in current]
     if not cell_ids:
         return [], np.empty((0, context_days), dtype=np.float32)
@@ -106,7 +106,7 @@ def read_contexts(cutoff: date, context_days: int, cell_ids: Sequence[int] | Non
     rows = query_rows(
         f"""
         SELECT cell_id, max(date) AS last_date, arrayMap(pair -> pair.2, arraySort(groupArray((date, swi)))) AS series
-        FROM {database}.sim2_daily FINAL
+        FROM {database}.sim2_daily
         WHERE date > %(start)s AND date <= %(cutoff)s {cell_filter}
         GROUP BY cell_id
         ORDER BY cell_id

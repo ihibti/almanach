@@ -20,6 +20,12 @@ def test_cells_without_an_observation_on_the_cutoff_are_dropped():
     assert contexts[0, 2:].tolist() == pytest.approx([0.5, 0.6])
 
 
+def test_cells_with_duplicated_days_are_dropped():
+    rows = [{"cell_id": 1, "last_date": CUTOFF, "series": [0.5] * 5}]
+    cell_ids, _ = contexts_from_rows(rows, CUTOFF, 4)
+    assert cell_ids == []
+
+
 def test_no_rows_gives_empty_contexts():
     cell_ids, contexts = contexts_from_rows([], CUTOFF, 4)
     assert cell_ids == [] and contexts.shape == (0, 4)

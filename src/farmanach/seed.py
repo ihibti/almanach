@@ -21,7 +21,10 @@ def load(directory: str | Path = "seed", force: bool = False) -> dict[str, int]:
     if already and not force:
         return {}
     counts = {}
+    national = query_rows(f"SELECT count() AS n FROM {database}.sim2_daily")[0]["n"]
     for table, path in seed_files(directory):
+        if table == "sim2_daily" and national:
+            continue
         block = path.read_bytes()
         client().raw_insert(qualified(table, database), insert_block=block, fmt="JSONEachRow")
         counts[table] = block.count(b"\n")
